@@ -1,0 +1,5 @@
+# COME413 Group 6 - Simple Chat Application (Phase II)
+# Core application uses Python 3 standard library only:
+# socket, threading, queue, tkinter, json, datetime, time, logging, unittest.
+#
+# Do not add external packages without team approval via a GitHub issue.
