@@ -1,1 +1,45 @@
-"""Shared protocol and validation utilities for Simple Chat Application."""
+"""Shared protocol and validation package for Simple Chat Application."""
+
+from common.protocol import (
+    ALLOWED_MESSAGE_TYPES,
+    ALLOWED_SYSTEM_EVENTS,
+    ErrorCode,
+    FrameBuffer,
+    ProtocolError,
+    build_chat_message,
+    build_disconnect,
+    build_error,
+    build_join,
+    build_system_event,
+    build_user_list,
+    build_welcome,
+    decode_line,
+    encode_message,
+    utc_now_iso,
+    validate_host_port,
+    validate_message,
+    validate_message_text,
+    validate_username,
+)
+
+__all__ = [
+    "ALLOWED_MESSAGE_TYPES",
+    "ALLOWED_SYSTEM_EVENTS",
+    "ErrorCode",
+    "FrameBuffer",
+    "ProtocolError",
+    "build_chat_message",
+    "build_disconnect",
+    "build_error",
+    "build_join",
+    "build_system_event",
+    "build_user_list",
+    "build_welcome",
+    "decode_line",
+    "encode_message",
+    "utc_now_iso",
+    "validate_host_port",
+    "validate_message",
+    "validate_message_text",
+    "validate_username",
+]
