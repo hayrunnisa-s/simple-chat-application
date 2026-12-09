@@ -265,8 +265,8 @@ def validate_message(payload: Any) -> dict[str, Any]:
                     "Each entry in 'users' must be a JSON object.",
                 )
             cid = _validate_required_nonempty_str(entry.get("client_id"), "users[].client_id")
-            uname = validate_username(entry.get("username"))
-            normalized_users.append({"client_id": cid, "username": uname})
+            sname = validate_username(entry.get("sender_name"))
+            normalized_users.append({"client_id": cid, "sender_name": sname})
 
         timestamp = _validate_optional_str(payload.get("timestamp"), "timestamp")
         result = {

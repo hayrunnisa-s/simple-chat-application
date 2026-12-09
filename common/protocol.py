@@ -93,10 +93,10 @@ def decode_line(raw_line: bytes | bytearray) -> dict[str, Any]:
         )
 
     line_bytes = bytes(raw_line).rstrip(b"\r\n")
-    if len(line_bytes) > MAX_LINE_BYTES:
+    if len(line_bytes) + 1 > MAX_LINE_BYTES:
         raise ProtocolError(
             ErrorCode.FRAME_TOO_LARGE,
-            f"Frame ({len(line_bytes)} bytes) exceeds MAX_LINE_BYTES ({MAX_LINE_BYTES}).",
+            f"Frame ({len(line_bytes) + 1} bytes incl. newline) exceeds MAX_LINE_BYTES ({MAX_LINE_BYTES}).",
         )
 
     try:
@@ -160,21 +160,22 @@ class FrameBuffer:
         while True:
             newline_idx = self._buffer.find(FRAME_DELIMITER_BYTES)
             if newline_idx == -1:
-                if len(self._buffer) > self._max_line_bytes:
+                if len(self._buffer) >= self._max_line_bytes:
                     self._buffer.clear()
                     raise ProtocolError(
                         ErrorCode.FRAME_TOO_LARGE,
-                        f"Incomplete frame exceeded max_line_bytes ({self._max_line_bytes}).",
+                        f"Incomplete frame reached max_line_bytes ({self._max_line_bytes}, incl. newline).",
                     )
                 break
 
+            frame_len_with_newline = newline_idx + 1
             raw_line = bytes(self._buffer[:newline_idx])
-            del self._buffer[: newline_idx + 1]
+            del self._buffer[: frame_len_with_newline]
 
-            if len(raw_line) > self._max_line_bytes:
+            if frame_len_with_newline > self._max_line_bytes:
                 raise ProtocolError(
                     ErrorCode.FRAME_TOO_LARGE,
-                    f"Frame ({len(raw_line)} bytes) exceeded max_line_bytes ({self._max_line_bytes}).",
+                    f"Frame ({frame_len_with_newline} bytes incl. newline) exceeded max_line_bytes ({self._max_line_bytes}).",
                 )
 
             stripped = raw_line.rstrip(b"\r")

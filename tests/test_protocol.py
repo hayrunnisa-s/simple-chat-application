@@ -99,8 +99,8 @@ class TestProtocolRoundTrip(unittest.TestCase):
 
     def test_user_list_round_trip(self) -> None:
         users = [
-            {"client_id": "client-1", "username": "Alice"},
-            {"client_id": "client-2", "username": "Bob"},
+            {"client_id": "client-1", "sender_name": "Alice"},
+            {"client_id": "client-2", "sender_name": "Bob"},
         ]
         wire = encode_message(build_user_list(users, timestamp="2026-12-07T14:00:01Z"))
         decoded = decode_line(wire)
@@ -225,6 +225,26 @@ class TestFrameBufferTC09(unittest.TestCase):
         ok_wire = encode_message(build_disconnect())
         self.assertEqual(buf.feed(ok_wire), [{"type": "disconnect"}])
 
+    def test_exact_max_line_bytes_boundary_includes_newline(self) -> None:
+        # Exact total length == max_line_bytes (including trailing \n) must succeed
+        wire = encode_message(build_disconnect())  # b'{"type":"disconnect"}\n' (22 bytes)
+        exact_limit = len(wire)
+        buf = FrameBuffer(max_line_bytes=exact_limit)
+        self.assertEqual(buf.feed(wire), [{"type": "disconnect"}])
+
+        # Total length == max_line_bytes + 1 must raise FRAME_TOO_LARGE
+        buf_too_small = FrameBuffer(max_line_bytes=exact_limit - 1)
+        with self.assertRaises(ProtocolError) as ctx_over:
+            buf_too_small.feed_raw(wire)
+        self.assertEqual(ctx_over.exception.code, ErrorCode.FRAME_TOO_LARGE)
+
+        # Pending bytes without \n reaching max_line_bytes must immediately raise FRAME_TOO_LARGE
+        buf_pending = FrameBuffer(max_line_bytes=exact_limit)
+        with self.assertRaises(ProtocolError) as ctx_pending:
+            buf_pending.feed_raw(b"a" * exact_limit)
+        self.assertEqual(ctx_pending.exception.code, ErrorCode.FRAME_TOO_LARGE)
+        self.assertFalse(buf_pending.has_pending_data())
+
 
 class TestValidationTC11(unittest.TestCase):
     """TC-11: Verify controlled rejection of malformed, invalid, and empty inputs."""
@@ -280,6 +300,12 @@ class TestValidationTC11(unittest.TestCase):
         with self.assertRaises(ProtocolError) as ctx_list:
             validate_message({"type": "user_list", "users": "not-a-list"})
         self.assertEqual(ctx_list.exception.code, ErrorCode.INVALID_PAYLOAD)
+
+        with self.assertRaises(ProtocolError) as ctx_legacy:
+            validate_message(
+                {"type": "user_list", "users": [{"client_id": "client-1", "username": "Alice"}]}
+            )
+        self.assertEqual(ctx_legacy.exception.code, ErrorCode.INVALID_USERNAME)
 
         with self.assertRaises(ProtocolError) as ctx_err:
             validate_message({"type": "error", "code": "", "message": "fail"})

@@ -1,13 +1,14 @@
-# Protocol & Framing Unit Test Evidence (Member 2 - Issue #3)
-# Date: 2026-12-07
+# Protocol & Framing Unit Test Evidence (Member 2 - Issue #3, Contract v1.1)
+# Date: 2026-12-09
 # OS: Windows | Python: 3.13.5 (.venv)
 # Command: python -m unittest discover -s tests -v
-# Covers: Gate 1 smoke checks, TC-09 (partial/combined TCP frames), TC-11 (invalid/malformed/empty input)
+# Covers: Gate 1 smoke checks, TC-09 (partial/combined TCP frames & MAX_LINE_BYTES incl. \n), TC-11 (invalid/malformed/empty input & sender_name user_list)
 
 test_byte_by_byte_with_multibyte_utf8_characters (test_protocol.TestFrameBufferTC09.test_byte_by_byte_with_multibyte_utf8_characters) ... ok
 test_combined_complete_plus_partial_tail (test_protocol.TestFrameBufferTC09.test_combined_complete_plus_partial_tail) ... ok
 test_combined_multiple_frames_in_single_chunk (test_protocol.TestFrameBufferTC09.test_combined_multiple_frames_in_single_chunk) ... ok
 test_crlf_and_blank_lines_handled_cleanly (test_protocol.TestFrameBufferTC09.test_crlf_and_blank_lines_handled_cleanly) ... ok
+test_exact_max_line_bytes_boundary_includes_newline (test_protocol.TestFrameBufferTC09.test_exact_max_line_bytes_boundary_includes_newline) ... ok
 test_fault_tolerant_recovery_with_feed_raw (test_protocol.TestFrameBufferTC09.test_fault_tolerant_recovery_with_feed_raw) ... ok
 test_oversized_frame_rejected_and_buffer_reset (test_protocol.TestFrameBufferTC09.test_oversized_frame_rejected_and_buffer_reset) ... ok
 test_partial_frame_split_across_multiple_chunks (test_protocol.TestFrameBufferTC09.test_partial_frame_split_across_multiple_chunks) ... ok
@@ -30,6 +31,6 @@ test_python_version_is_3_10_or_newer (test_smoke.TestGate1Environment.test_pytho
 test_standard_libraries_available (test_smoke.TestGate1Environment.test_standard_libraries_available) ... ok
 
 ----------------------------------------------------------------------
-Ran 24 tests in 0.029s
+Ran 25 tests in 0.073s
 
 OK
