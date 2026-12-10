@@ -1,7 +1,8 @@
-"""Shared protocol and validation package for Simple Chat Application."""
+"""Shared protocol, validation, and RBAC auth package for Simple Chat Application."""
 
 from common.protocol import (
     ALLOWED_MESSAGE_TYPES,
+    ALLOWED_ROLES,
     ALLOWED_SYSTEM_EVENTS,
     ErrorCode,
     FrameBuffer,
@@ -10,20 +11,26 @@ from common.protocol import (
     build_disconnect,
     build_error,
     build_join,
+    build_kick,
     build_system_event,
     build_user_list,
     build_welcome,
     decode_line,
     encode_message,
+    hash_password,
     utc_now_iso,
     validate_host_port,
     validate_message,
     validate_message_text,
+    validate_password,
+    validate_role,
     validate_username,
+    verify_credentials,
 )
 
 __all__ = [
     "ALLOWED_MESSAGE_TYPES",
+    "ALLOWED_ROLES",
     "ALLOWED_SYSTEM_EVENTS",
     "ErrorCode",
     "FrameBuffer",
@@ -32,14 +39,19 @@ __all__ = [
     "build_disconnect",
     "build_error",
     "build_join",
+    "build_kick",
     "build_system_event",
     "build_user_list",
     "build_welcome",
     "decode_line",
     "encode_message",
+    "hash_password",
     "utc_now_iso",
     "validate_host_port",
     "validate_message",
     "validate_message_text",
+    "validate_password",
+    "validate_role",
     "validate_username",
+    "verify_credentials",
 ]

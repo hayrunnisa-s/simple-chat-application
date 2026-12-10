@@ -1,12 +1,15 @@
 """Comprehensive unit tests for common/protocol.py and common/validation.py (Owner: Member 2).
 
+Aligned with docs/PROTOCOL_CONTRACT.md (v1.2 — RBAC Access Control).
 Covers:
-- Round-trip UTF-8 JSON single-line encoding/decoding for all 7 protocol message types
-- TC-09: Partial TCP frames, byte-by-byte delivery, multi-byte UTF-8 splits,
-  combined multi-line frames, CRLF handling, oversized frame protection,
+- Round-trip UTF-8 JSON single-line encoding/decoding for all 8 protocol message types
+- TC-09: Partial TCP frames, byte-by-byte multi-byte UTF-8 splits, combined multi-line
+  frames, CRLF handling, exact MAX_LINE_BYTES (incl. newline) boundary, oversized reset,
   and fault-tolerant recovery via feed_raw()
 - TC-11: Controlled rejection of malformed JSON, invalid UTF-8, unknown types,
-  empty/oversized messages, invalid recipients, invalid usernames, and bad host/port
+  empty/oversized messages, invalid recipients, invalid usernames/passwords/roles, and bad host/port
+- Security / RBAC: Salted SHA-256 credential verification (administrator, manager, viewer),
+  wrong-password rejection, kick message validation, and AUTH_FAILED/FORBIDDEN errors
 """
 
 from __future__ import annotations
@@ -21,28 +24,33 @@ from common.protocol import (
     build_disconnect,
     build_error,
     build_join,
+    build_kick,
     build_system_event,
     build_user_list,
     build_welcome,
     decode_line,
     encode_message,
+    hash_password,
     validate_host_port,
     validate_message,
+    validate_password,
+    validate_role,
     validate_username,
+    verify_credentials,
 )
-from config import MAX_MESSAGE_LENGTH, MAX_USERNAME_LENGTH
+from config import MAX_MESSAGE_LENGTH, MAX_PASSWORD_LENGTH, MAX_USERNAME_LENGTH
 
 
 class TestProtocolRoundTrip(unittest.TestCase):
-    """Verify encoding, decoding, and builders for all canonical message types."""
+    """Verify encoding, decoding, and builders for all 8 canonical message types."""
 
     def test_broadcast_message_round_trip(self) -> None:
         msg = build_chat_message(
             message="Hello everyone!",
             sender_id="client-1",
-            sender_name="Alice",
+            sender_name="admin",
             recipient_id=None,
-            timestamp="2026-12-07T14:00:00Z",
+            timestamp="2026-12-10T10:00:00Z",
             message_id="msg-001",
         )
         wire = encode_message(msg)
@@ -52,7 +60,7 @@ class TestProtocolRoundTrip(unittest.TestCase):
         decoded = decode_line(wire)
         self.assertEqual(decoded["type"], "message")
         self.assertEqual(decoded["sender_id"], "client-1")
-        self.assertEqual(decoded["sender_name"], "Alice")
+        self.assertEqual(decoded["sender_name"], "admin")
         self.assertIsNone(decoded["recipient_id"])
         self.assertEqual(decoded["message"], "Hello everyone!")
         self.assertEqual(decoded["message_id"], "msg-001")
@@ -62,7 +70,7 @@ class TestProtocolRoundTrip(unittest.TestCase):
         msg = build_chat_message(
             message=text,
             sender_id="client-1",
-            sender_name="Hayrunnisa",
+            sender_name="manager1",
             recipient_id="client-2",
         )
         wire = encode_message(msg)
@@ -81,52 +89,65 @@ class TestProtocolRoundTrip(unittest.TestCase):
         self.assertEqual(decoded["message"], "Ping from client")
 
     def test_join_and_welcome_round_trip(self) -> None:
-        join_wire = encode_message(build_join("  Alice  "))
-        self.assertEqual(decode_line(join_wire), {"type": "join", "sender_name": "Alice"})
+        join_wire = encode_message(build_join("  admin  ", "admin123"))
+        self.assertEqual(
+            decode_line(join_wire),
+            {"type": "join", "sender_name": "admin", "password": "admin123"},
+        )
 
         welcome_wire = encode_message(
-            build_welcome("client-1", "Alice", timestamp="2026-12-07T14:00:00Z")
+            build_welcome("client-1", "admin", "administrator", timestamp="2026-12-10T10:00:00Z")
         )
         self.assertEqual(
             decode_line(welcome_wire),
             {
                 "type": "welcome",
                 "client_id": "client-1",
-                "sender_name": "Alice",
-                "timestamp": "2026-12-07T14:00:00Z",
+                "sender_name": "admin",
+                "role": "administrator",
+                "timestamp": "2026-12-10T10:00:00Z",
             },
         )
 
     def test_user_list_round_trip(self) -> None:
         users = [
-            {"client_id": "client-1", "sender_name": "Alice"},
-            {"client_id": "client-2", "sender_name": "Bob"},
+            {"client_id": "client-1", "sender_name": "admin", "role": "administrator"},
+            {"client_id": "client-2", "sender_name": "manager1", "role": "manager"},
+            {"client_id": "client-3", "sender_name": "viewer1", "role": "viewer"},
         ]
-        wire = encode_message(build_user_list(users, timestamp="2026-12-07T14:00:01Z"))
+        wire = encode_message(build_user_list(users, timestamp="2026-12-10T10:00:01Z"))
         decoded = decode_line(wire)
         self.assertEqual(decoded["type"], "user_list")
         self.assertEqual(decoded["users"], users)
 
-    def test_system_disconnect_and_error_round_trip(self) -> None:
+    def test_kick_system_disconnect_and_error_round_trip(self) -> None:
+        kick_wire = encode_message(
+            build_kick("client-3", reason="Policy violation", timestamp="2026-12-10T10:00:01Z")
+        )
+        decoded_kick = decode_line(kick_wire)
+        self.assertEqual(decoded_kick["type"], "kick")
+        self.assertEqual(decoded_kick["target_id"], "client-3")
+        self.assertEqual(decoded_kick["reason"], "Policy violation")
+
         sys_wire = encode_message(
             build_system_event(
-                event="joined",
-                message="Bob joined the chat.",
-                client_id="client-2",
-                sender_name="Bob",
-                timestamp="2026-12-07T14:00:01Z",
+                event="kicked",
+                message="viewer1 was removed by admin.",
+                client_id="client-3",
+                sender_name="viewer1",
+                timestamp="2026-12-10T10:00:02Z",
             )
         )
-        self.assertEqual(decode_line(sys_wire)["event"], "joined")
+        self.assertEqual(decode_line(sys_wire)["event"], "kicked")
 
-        disc_wire = encode_message(build_disconnect(timestamp="2026-12-07T14:00:02Z"))
+        disc_wire = encode_message(build_disconnect(timestamp="2026-12-10T10:00:02Z"))
         self.assertEqual(decode_line(disc_wire)["type"], "disconnect")
 
         err_wire = encode_message(
             build_error(
                 ErrorCode.INVALID_RECIPIENT,
                 "Target 'client-9' is offline.",
-                timestamp="2026-12-07T14:00:03Z",
+                timestamp="2026-12-10T10:00:03Z",
             )
         )
         decoded_err = decode_line(err_wire)
@@ -167,7 +188,7 @@ class TestFrameBufferTC09(unittest.TestCase):
 
     def test_combined_multiple_frames_in_single_chunk(self) -> None:
         buf = FrameBuffer()
-        wire1 = encode_message(build_join("Alice"))
+        wire1 = encode_message(build_join("admin", "admin123"))
         wire2 = encode_message(build_chat_message("First", recipient_id=None))
         wire3 = encode_message(build_chat_message("Second", recipient_id="client-2"))
 
@@ -226,19 +247,16 @@ class TestFrameBufferTC09(unittest.TestCase):
         self.assertEqual(buf.feed(ok_wire), [{"type": "disconnect"}])
 
     def test_exact_max_line_bytes_boundary_includes_newline(self) -> None:
-        # Exact total length == max_line_bytes (including trailing \n) must succeed
         wire = encode_message(build_disconnect())  # b'{"type":"disconnect"}\n' (22 bytes)
         exact_limit = len(wire)
         buf = FrameBuffer(max_line_bytes=exact_limit)
         self.assertEqual(buf.feed(wire), [{"type": "disconnect"}])
 
-        # Total length == max_line_bytes + 1 must raise FRAME_TOO_LARGE
         buf_too_small = FrameBuffer(max_line_bytes=exact_limit - 1)
         with self.assertRaises(ProtocolError) as ctx_over:
             buf_too_small.feed_raw(wire)
         self.assertEqual(ctx_over.exception.code, ErrorCode.FRAME_TOO_LARGE)
 
-        # Pending bytes without \n reaching max_line_bytes must immediately raise FRAME_TOO_LARGE
         buf_pending = FrameBuffer(max_line_bytes=exact_limit)
         with self.assertRaises(ProtocolError) as ctx_pending:
             buf_pending.feed_raw(b"a" * exact_limit)
@@ -262,7 +280,7 @@ class TestValidationTC11(unittest.TestCase):
         self.assertEqual(ctx.exception.code, ErrorCode.INVALID_ENCODING)
 
     def test_unknown_or_missing_type_rejected(self) -> None:
-        for raw in (b'{}', b'{"type": "ping"}', b'{"type": 123}'):
+        for raw in (b"{}", b'{"type": "ping"}', b'{"type": 123}'):
             with self.subTest(raw=raw):
                 with self.assertRaises(ProtocolError) as ctx:
                     decode_line(raw)
@@ -303,7 +321,10 @@ class TestValidationTC11(unittest.TestCase):
 
         with self.assertRaises(ProtocolError) as ctx_legacy:
             validate_message(
-                {"type": "user_list", "users": [{"client_id": "client-1", "username": "Alice"}]}
+                {
+                    "type": "user_list",
+                    "users": [{"client_id": "client-1", "username": "admin", "role": "administrator"}],
+                }
             )
         self.assertEqual(ctx_legacy.exception.code, ErrorCode.INVALID_USERNAME)
 
@@ -329,6 +350,71 @@ class TestValidationTC11(unittest.TestCase):
                 with self.assertRaises(ProtocolError) as ctx:
                     validate_host_port(host, port)
                 self.assertEqual(ctx.exception.code, ErrorCode.INVALID_PAYLOAD)
+
+
+class TestSecurityRBAC(unittest.TestCase):
+    """Chapter 8 Network Security: salted SHA-256 auth and RBAC protocol validation."""
+
+    def test_demo_accounts_authenticate_with_expected_roles(self) -> None:
+        self.assertEqual(verify_credentials("admin", "admin123"), "administrator")
+        self.assertEqual(verify_credentials("manager1", "manager123"), "manager")
+        self.assertEqual(verify_credentials("manager2", "manager123"), "manager")
+        self.assertEqual(verify_credentials("viewer1", "viewer123"), "viewer")
+        # Leading/trailing whitespace around username is trimmed safely
+        self.assertEqual(verify_credentials("  admin  ", "admin123"), "administrator")
+
+    def test_invalid_credentials_rejected(self) -> None:
+        self.assertIsNone(verify_credentials("admin", "wrongpass"))
+        self.assertIsNone(verify_credentials("unknown_user", "admin123"))
+        self.assertIsNone(verify_credentials("", "admin123"))
+        self.assertIsNone(verify_credentials("admin", ""))
+        self.assertIsNone(verify_credentials(None, "admin123"))
+        self.assertIsNone(verify_credentials("admin", 12345))
+
+    def test_salted_hash_differs_across_salts(self) -> None:
+        h1 = hash_password("manager123", "salt_mgr_01")
+        h2 = hash_password("manager123", "salt_mgr_02")
+        self.assertNotEqual(h1, h2)
+        self.assertEqual(len(h1), 64)
+
+    def test_join_requires_valid_password(self) -> None:
+        for bad_pwd in (None, "", "a" * (MAX_PASSWORD_LENGTH + 1), "pass\nword", 1234):
+            with self.subTest(password=bad_pwd):
+                with self.assertRaises(ProtocolError) as ctx:
+                    validate_password(bad_pwd)
+                self.assertEqual(ctx.exception.code, ErrorCode.INVALID_PAYLOAD)
+
+        with self.assertRaises(ProtocolError) as ctx_join:
+            decode_line(b'{"type":"join","sender_name":"admin"}')
+        self.assertEqual(ctx_join.exception.code, ErrorCode.INVALID_PAYLOAD)
+
+    def test_role_validation_for_welcome_and_user_list(self) -> None:
+        for valid_role in ("administrator", "manager", "viewer"):
+            self.assertEqual(validate_role(valid_role), valid_role)
+
+        for bad_role in ("superadmin", "guest", "", None, 123):
+            with self.subTest(role=bad_role):
+                with self.assertRaises(ProtocolError) as ctx:
+                    validate_role(bad_role)
+                self.assertEqual(ctx.exception.code, ErrorCode.INVALID_PAYLOAD)
+
+        with self.assertRaises(ProtocolError) as ctx_welcome:
+            validate_message({"type": "welcome", "client_id": "client-1", "sender_name": "admin", "role": "root"})
+        self.assertEqual(ctx_welcome.exception.code, ErrorCode.INVALID_PAYLOAD)
+
+    def test_kick_validation_and_security_error_codes(self) -> None:
+        with self.assertRaises(ProtocolError) as ctx_empty:
+            validate_message({"type": "kick", "target_id": "   "})
+        self.assertEqual(ctx_empty.exception.code, ErrorCode.INVALID_RECIPIENT)
+
+        with self.assertRaises(ProtocolError) as ctx_type:
+            validate_message({"type": "kick", "target_id": 99})
+        self.assertEqual(ctx_type.exception.code, ErrorCode.INVALID_PAYLOAD)
+
+        for code in (ErrorCode.AUTH_FAILED, ErrorCode.FORBIDDEN):
+            wire = encode_message(build_error(code, f"Security check: {code}"))
+            decoded = decode_line(wire)
+            self.assertEqual(decoded["code"], code)
 
 
 if __name__ == "__main__":

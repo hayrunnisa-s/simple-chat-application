@@ -1,27 +1,38 @@
-"""Shared input and message schema validation helpers (Owner: Member 2).
+"""Shared input, schema validation, and salted SHA-256 auth helpers (Owner: Member 2).
 
-Implements the validation rules defined in docs/PROTOCOL_CONTRACT.md.
-All validation failures raise ProtocolError with a standardized ErrorCode.
+Implements validation and RBAC credential verification rules defined in
+docs/PROTOCOL_CONTRACT.md (v1.2). All validation failures raise ProtocolError
+with a standardized ErrorCode.
 """
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 from typing import Any
 
-from config import MAX_MESSAGE_LENGTH, MAX_USERNAME_LENGTH
+from config import (
+    ALLOWED_ROLES as CONFIG_ALLOWED_ROLES,
+    DEMO_ACCOUNTS,
+    MAX_MESSAGE_LENGTH,
+    MAX_PASSWORD_LENGTH,
+    MAX_USERNAME_LENGTH,
+)
 
 
 ALLOWED_MESSAGE_TYPES: frozenset[str] = frozenset(
-    {"join", "welcome", "message", "user_list", "system", "disconnect", "error"}
+    {"join", "welcome", "message", "user_list", "system", "disconnect", "error", "kick"}
 )
 
 ALLOWED_SYSTEM_EVENTS: frozenset[str] = frozenset(
-    {"joined", "left", "server_shutdown"}
+    {"joined", "left", "kicked", "server_shutdown"}
 )
+
+ALLOWED_ROLES: frozenset[str] = frozenset(CONFIG_ALLOWED_ROLES)
 
 
 class ErrorCode:
-    """Standardized protocol and validation error codes."""
+    """Standardized protocol, validation, and security error codes."""
 
     INVALID_ENCODING = "INVALID_ENCODING"
     FRAME_TOO_LARGE = "FRAME_TOO_LARGE"
@@ -32,6 +43,8 @@ class ErrorCode:
     INVALID_USERNAME = "INVALID_USERNAME"
     INVALID_RECIPIENT = "INVALID_RECIPIENT"
     NOT_REGISTERED = "NOT_REGISTERED"
+    AUTH_FAILED = "AUTH_FAILED"
+    FORBIDDEN = "FORBIDDEN"
 
 
 class ProtocolError(ValueError):
@@ -77,9 +90,8 @@ def _validate_required_nonempty_str(value: Any, field_name: str) -> str:
 
 
 def validate_username(username: Any) -> str:
-    """Validate and normalize a display username.
+    """Validate and normalize an account/display username.
 
-    Usernames are display labels only (not unique credentials or authentication).
     Control characters (such as newlines/tabs) are rejected.
     """
     if not isinstance(username, str):
@@ -104,6 +116,80 @@ def validate_username(username: Any) -> str:
             "Username cannot contain control characters.",
         )
     return cleaned
+
+
+def validate_password(password: Any) -> str:
+    """Validate a login password string (non-empty, length-bounded, no control chars)."""
+    if not isinstance(password, str) or not password:
+        raise ProtocolError(
+            ErrorCode.INVALID_PAYLOAD,
+            "Field 'password' must be a non-empty string.",
+        )
+    if len(password) > MAX_PASSWORD_LENGTH:
+        raise ProtocolError(
+            ErrorCode.INVALID_PAYLOAD,
+            f"Field 'password' exceeds maximum length of {MAX_PASSWORD_LENGTH} characters.",
+        )
+    if any(ord(ch) < 32 or ord(ch) == 127 for ch in password):
+        raise ProtocolError(
+            ErrorCode.INVALID_PAYLOAD,
+            "Field 'password' cannot contain control characters.",
+        )
+    return password
+
+
+def validate_role(role: Any) -> str:
+    """Validate a server-assigned RBAC role ('administrator', 'manager', 'viewer')."""
+    if not isinstance(role, str) or role not in ALLOWED_ROLES:
+        raise ProtocolError(
+            ErrorCode.INVALID_PAYLOAD,
+            f"Field 'role' must be one of {sorted(ALLOWED_ROLES)}.",
+        )
+    return role
+
+
+def hash_password(password: str, salt: str) -> str:
+    """Compute a salted SHA-256 hex digest using Python's standard library hashlib."""
+    if not isinstance(password, str) or not isinstance(salt, str):
+        raise ProtocolError(
+            ErrorCode.INVALID_PAYLOAD,
+            "Password and salt must be strings.",
+        )
+    return hashlib.sha256(f"{salt}:{password}".encode("utf-8")).hexdigest()
+
+
+def verify_credentials(
+    username: Any,
+    password: Any,
+    accounts: dict[str, dict[str, str]] | None = None,
+) -> str | None:
+    """Verify (username, password) against salted SHA-256 account records.
+
+    Uses hmac.compare_digest for constant-time hash comparison.
+    Returns the verified RBAC role ('administrator' | 'manager' | 'viewer')
+    on success, or None if authentication fails.
+    """
+    if not isinstance(username, str) or not isinstance(password, str):
+        return None
+    cleaned_user = username.strip()
+    if not cleaned_user or not password:
+        return None
+
+    table = DEMO_ACCOUNTS if accounts is None else accounts
+    record = table.get(cleaned_user)
+    if not isinstance(record, dict):
+        return None
+
+    salt = record.get("salt")
+    expected_hash = record.get("password_hash")
+    role = record.get("role")
+    if not (isinstance(salt, str) and isinstance(expected_hash, str) and role in ALLOWED_ROLES):
+        return None
+
+    computed_hash = hash_password(password, salt)
+    if hmac.compare_digest(computed_hash, expected_hash):
+        return role
+    return None
 
 
 def validate_message_text(text: Any) -> str:
@@ -192,7 +278,7 @@ def _validate_recipient_id(recipient_id: Any) -> str | None:
 
 
 def validate_message(payload: Any) -> dict[str, Any]:
-    """Validate a decoded protocol message dictionary against docs/PROTOCOL_CONTRACT.md.
+    """Validate a decoded protocol message dictionary against docs/PROTOCOL_CONTRACT.md (v1.2).
 
     Returns a normalized copy of the validated message dictionary.
     Raises ProtocolError on any schema or type violation.
@@ -212,19 +298,23 @@ def validate_message(payload: Any) -> dict[str, Any]:
 
     if msg_type == "join":
         sender_name = validate_username(payload.get("sender_name"))
+        password = validate_password(payload.get("password"))
         return {
             "type": "join",
             "sender_name": sender_name,
+            "password": password,
         }
 
     if msg_type == "welcome":
         client_id = _validate_required_nonempty_str(payload.get("client_id"), "client_id")
         sender_name = validate_username(payload.get("sender_name"))
+        role = validate_role(payload.get("role"))
         timestamp = _validate_optional_str(payload.get("timestamp"), "timestamp")
         result: dict[str, Any] = {
             "type": "welcome",
             "client_id": client_id,
             "sender_name": sender_name,
+            "role": role,
         }
         if timestamp is not None:
             result["timestamp"] = timestamp
@@ -266,13 +356,39 @@ def validate_message(payload: Any) -> dict[str, Any]:
                 )
             cid = _validate_required_nonempty_str(entry.get("client_id"), "users[].client_id")
             sname = validate_username(entry.get("sender_name"))
-            normalized_users.append({"client_id": cid, "sender_name": sname})
+            role = validate_role(entry.get("role"))
+            normalized_users.append({"client_id": cid, "sender_name": sname, "role": role})
 
         timestamp = _validate_optional_str(payload.get("timestamp"), "timestamp")
         result = {
             "type": "user_list",
             "users": normalized_users,
         }
+        if timestamp is not None:
+            result["timestamp"] = timestamp
+        return result
+
+    if msg_type == "kick":
+        raw_target = payload.get("target_id")
+        if not isinstance(raw_target, str):
+            raise ProtocolError(
+                ErrorCode.INVALID_PAYLOAD,
+                "Field 'target_id' must be a non-empty string.",
+            )
+        target_id = raw_target.strip()
+        if not target_id:
+            raise ProtocolError(
+                ErrorCode.INVALID_RECIPIENT,
+                "Field 'target_id' cannot be empty.",
+            )
+        reason = _validate_optional_str(payload.get("reason"), "reason")
+        timestamp = _validate_optional_str(payload.get("timestamp"), "timestamp")
+        result = {
+            "type": "kick",
+            "target_id": target_id,
+        }
+        if reason is not None:
+            result["reason"] = reason
         if timestamp is not None:
             result["timestamp"] = timestamp
         return result

@@ -1,9 +1,10 @@
 """Shared UTF-8 JSON newline-delimited message protocol (Owner: Member 2).
 
-Implements encoding, decoding, TCP stream framing (FrameBuffer), and canonical
-message builders according to docs/PROTOCOL_CONTRACT.md.
+Implements encoding, decoding, TCP stream framing (FrameBuffer), canonical
+message builders, and RBAC authentication helpers according to
+docs/PROTOCOL_CONTRACT.md (v1.2).
 Server (Member 3), client networking (Member 4), and routing (Member 6) must
-use this module instead of duplicating JSON or newline framing logic.
+use this module instead of duplicating JSON, framing, or hashing logic.
 """
 
 from __future__ import annotations
@@ -15,17 +16,23 @@ from typing import Any
 from config import ENCODING, FRAME_DELIMITER_BYTES, MAX_LINE_BYTES
 from common.validation import (
     ALLOWED_MESSAGE_TYPES,
+    ALLOWED_ROLES,
     ALLOWED_SYSTEM_EVENTS,
     ErrorCode,
     ProtocolError,
+    hash_password,
     validate_host_port,
     validate_message,
     validate_message_text,
+    validate_password,
+    validate_role,
     validate_username,
+    verify_credentials,
 )
 
 __all__ = [
     "ALLOWED_MESSAGE_TYPES",
+    "ALLOWED_ROLES",
     "ALLOWED_SYSTEM_EVENTS",
     "ErrorCode",
     "ProtocolError",
@@ -37,13 +44,18 @@ __all__ = [
     "build_welcome",
     "build_chat_message",
     "build_user_list",
+    "build_kick",
     "build_system_event",
     "build_disconnect",
     "build_error",
     "validate_message",
     "validate_username",
+    "validate_password",
+    "validate_role",
     "validate_message_text",
     "validate_host_port",
+    "hash_password",
+    "verify_credentials",
 ]
 
 
@@ -55,8 +67,8 @@ def utc_now_iso() -> str:
 def encode_message(payload: dict[str, Any]) -> bytes:
     """Validate and encode a protocol message as a single-line UTF-8 JSON frame.
 
-    The returned bytes always end with a single newline delimiter (b'\\n') and
-    contain no embedded raw newlines.
+    The returned bytes always end with a single newline delimiter (b'\\n'),
+    contain no embedded raw newlines, and have total length <= MAX_LINE_BYTES.
     """
     normalized = validate_message(payload)
     try:
@@ -83,6 +95,7 @@ def encode_message(payload: dict[str, Any]) -> bytes:
 def decode_line(raw_line: bytes | bytearray) -> dict[str, Any]:
     """Decode and validate a single UTF-8 JSON line (with or without trailing newline).
 
+    Enforces MAX_LINE_BYTES including the terminating newline byte.
     Raises ProtocolError on invalid UTF-8, oversized frames, malformed JSON,
     unknown message types, or schema validation errors.
     """
@@ -129,6 +142,7 @@ class FrameBuffer:
 
     Handles both partial frames split across multiple recv() calls and combined
     multi-line frames arriving in a single recv() call (TC-09).
+    Enforces max_line_bytes including the terminating newline byte.
     Create one FrameBuffer instance per TCP connection.
     """
 
@@ -144,7 +158,7 @@ class FrameBuffer:
         Each returned item is a single line without its trailing \\r\\n or \\n.
         Incomplete trailing bytes remain buffered until a newline arrives.
         Raises ProtocolError(FRAME_TOO_LARGE) if any frame or pending line
-        exceeds max_line_bytes (resetting the oversized pending state).
+        reaches/exceeds max_line_bytes (incl. newline), resetting pending state.
         """
         if not isinstance(chunk, (bytes, bytearray)):
             raise ProtocolError(
@@ -170,7 +184,7 @@ class FrameBuffer:
 
             frame_len_with_newline = newline_idx + 1
             raw_line = bytes(self._buffer[:newline_idx])
-            del self._buffer[: frame_len_with_newline]
+            del self._buffer[:frame_len_with_newline]
 
             if frame_len_with_newline > self._max_line_bytes:
                 raise ProtocolError(
@@ -203,22 +217,30 @@ class FrameBuffer:
         self._buffer.clear()
 
 
-def build_join(sender_name: str) -> dict[str, Any]:
-    """Build a validated client-to-server join message."""
-    return validate_message({"type": "join", "sender_name": sender_name})
+def build_join(sender_name: str, password: str) -> dict[str, Any]:
+    """Build a validated client-to-server authenticated join message."""
+    return validate_message(
+        {
+            "type": "join",
+            "sender_name": sender_name,
+            "password": password,
+        }
+    )
 
 
 def build_welcome(
     client_id: str,
     sender_name: str,
+    role: str,
     timestamp: str | None = None,
 ) -> dict[str, Any]:
-    """Build a validated server-to-client welcome message."""
+    """Build a validated server-to-client welcome message with assigned RBAC role."""
     return validate_message(
         {
             "type": "welcome",
             "client_id": client_id,
             "sender_name": sender_name,
+            "role": role,
             "timestamp": timestamp if timestamp is not None else utc_now_iso(),
         }
     )
@@ -250,7 +272,7 @@ def build_user_list(
     users: list[dict[str, str]],
     timestamp: str | None = None,
 ) -> dict[str, Any]:
-    """Build a validated active user_list message for GUI recipient selection."""
+    """Build a validated active user_list message ({client_id, sender_name, role})."""
     return validate_message(
         {
             "type": "user_list",
@@ -260,6 +282,22 @@ def build_user_list(
     )
 
 
+def build_kick(
+    target_id: str,
+    reason: str | None = None,
+    timestamp: str | None = None,
+) -> dict[str, Any]:
+    """Build a validated administrator-only kick command."""
+    payload: dict[str, Any] = {
+        "type": "kick",
+        "target_id": target_id,
+        "timestamp": timestamp if timestamp is not None else utc_now_iso(),
+    }
+    if reason is not None:
+        payload["reason"] = reason
+    return validate_message(payload)
+
+
 def build_system_event(
     event: str,
     message: str,
@@ -267,7 +305,7 @@ def build_system_event(
     sender_name: str | None = None,
     timestamp: str | None = None,
 ) -> dict[str, Any]:
-    """Build a validated system lifecycle event ('joined', 'left', 'server_shutdown')."""
+    """Build a validated system lifecycle event ('joined', 'left', 'kicked', 'server_shutdown')."""
     payload: dict[str, Any] = {
         "type": "system",
         "event": event,
