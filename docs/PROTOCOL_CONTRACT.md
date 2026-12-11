@@ -1,11 +1,11 @@
 # Protocol Contract & Module Interface Specification
 **Project:** Simple Chat Application (COME413 — Group 6, Phase II)  
-**Contract Version:** v1.1 (incorporating Gate 2 reviews from Members 3, 4, 5, and 6)  
+**Contract Version:** v1.2 (Gate 2 v1.1 + Prof. Aburas Network Security / RBAC Access Control Addendum, Issue #18)  
 **Draft Owner:** Member 2 (`@hayrunnisa-s`)  
-**Required Reviewers (Gate 2):** Member 3 (`@omer-baydar`), Member 4 (`@ysmnnstk-cpu`), Member 5 (`@yigithanyildiz`), Member 6 (`@ebruisik474-tech`)  
-**Status:** Ready for Final Gate 2 Freeze (Issue #2)
+**Required Reviewers:** Member 3 (`@omer-baydar`), Member 4 (`@ysmnnstk-cpu`), Member 5 (`@yigithanyildiz`), Member 6 (`@ebruisik474-tech`)  
+**Status:** v1.1 Frozen (PR #17); v1.2 Security Addendum Ready for Quick Review (Issue #18)
 
-> **Change Management Rule:** Once frozen at Gate 2, no module may silently alter field names, message types, framing rules, or error codes. Any subsequent change to this contract or `common/*` requires a GitHub Issue and PR approval from at least **two** technical reviewers.
+> **Change Management Rule:** No module may silently alter field names, message types, framing rules, or error codes. Any change to this contract or `common/*` requires a GitHub Issue and PR approval from at least **two** technical reviewers.
 
 ---
 
@@ -18,7 +18,7 @@
 4. **Maximum Frame Size (`MAX_LINE_BYTES = 16384`):**
    - **`MAX_LINE_BYTES` (`16,384` bytes) INCLUDES the terminating `\n` byte.**
    - Therefore, any valid encoded wire frame has total length `<= 16384` bytes (payload bytes before `\n` `<= 16383` bytes).
-   - Pending buffered bytes with no `\n` reaching `>= MAX_LINE_BYTES` cannot form a valid frame even with a trailing `\n`, so `FrameBuffer` immediately clears the oversized tail and raises `ProtocolError("FRAME_TOO_LARGE", ...)`.
+   - Pending buffered bytes with no `\n` reaching `>= MAX_LINE_BYTES` immediately clear the oversized tail and raise `ProtocolError("FRAME_TOO_LARGE", ...)`.
 5. **Stream Buffering (TCP Framing):**
    - Receivers MUST maintain one `FrameBuffer` instance per TCP connection.
    - A single `recv()` may contain a **partial** JSON line (buffered until `\n`) or **multiple** JSON lines separated by `\n` (split and returned in FIFO order). *(Covers TC-09.)*
@@ -28,123 +28,150 @@
 
 ---
 
-## 2. Identity, Registration Lifecycle, and Routing Rules
+## 2. Security, Authentication, Identity, and Routing Rules (Chapter 8 — Network Security)
 
-1. **Server-Assigned Connection ID:** Every accepted client socket receives a unique, monotonic server-assigned ID (e.g., `"client-1"`, `"client-2"`).
-2. **Unified Display Name Field (`sender_name`):**
-   - For consistency across all protocol messages (`join`, `welcome`, `message`, `user_list`, `system`), the display name field is always named **`sender_name`**.
-   - Display names are user-visible labels only, NOT unique identifiers and NOT authentication credentials.
-3. **Registration & Handshake Order (Server Guarantee):**
-   - Before registering via `join`, any chat `message` from that connection is rejected by `server/client_handler.py` with `error(code="NOT_REGISTERED")` before invoking `server/router.py`.
-   - On a valid first `join`, the server guarantees the following exact order:
-     1. Send `welcome` to the newly registered client first (no other thread may send chat messages to this client prior to `welcome` — e.g., by sending `welcome` while holding the new client's `send_lock` or before exposing the client to broadcast delivery).
-     2. Send `user_list` (which **includes the newly joined client itself** alongside all other active clients) to the newly joined client and to all other active clients, plus the optional `system(event="joined")` notice.
-   - **Duplicate `join` on an already registered connection:** Rejected with `error(code="INVALID_PAYLOAD", message="Client is already registered.")`; the existing connection **remains open**.
-4. **Server & Router Authority Over Sender Identity (Phase I, Section 3.5):**
-   - `server/router.py` MUST NOT trust `sender_id` or `sender_name` supplied by a client payload.
-   - Using the server-verified `sender_id` and the active-client snapshot passed by the server, `server/router.py` overwrites `sender_id` and `sender_name` and populates `timestamp` via `utc_now_iso()` if missing.
-5. **Routing Rules (`server/router.py`):**
-   - **Broadcast (`recipient_id is None`):** Delivered once to every active registered client **except** the sender. If the sender is the only connected client, this is **not an error** — `route_message()` returns an empty delivery list (`deliveries=[]`, `error_for_sender=None`).
-   - **Unicast (`recipient_id` is a non-empty string):**
-     - If `recipient_id == sender_id` (**self-unicast**): rejected with `error(code="INVALID_RECIPIENT", ...)`.
-     - If `recipient_id` is empty/whitespace (`""` or `"   "`): rejected with `error(code="INVALID_RECIPIENT", ...)`.
-     - If `recipient_id` is not in the active snapshot (offline/unknown): rejected with `error(code="INVALID_RECIPIENT", ...)`. **NEVER falls back to broadcast.**
+Per Prof. Aburas's 2026-12-10 project update, the system enforces **Authentication** and **Role-Based Access Control (RBAC)** using Python's standard library (`hashlib`, `hmac`) with in-memory salted SHA-256 credentials (`config.DEMO_ACCOUNTS`, no external database).
+
+1. **Authentication on `join`:**
+   - Clients MUST send `{"type": "join", "sender_name": "<account>", "password": "<password>"}` as their first message after connecting.
+   - The server verifies credentials via `common.protocol.verify_credentials(sender_name, password)` (salted SHA-256 + constant-time `hmac.compare_digest`).
+   - **Invalid credentials:** Server sends `error(code="AUTH_FAILED", message="Invalid username or password.")` and **CLOSES** the connection.
+   - **Demo accounts (`config.DEMO_ACCOUNTS`):**
+     - `admin` / `admin123` → role: **`administrator`**
+     - `manager1` / `manager123` → role: **`manager`**
+     - `manager2` / `manager123` → role: **`manager`**
+     - `viewer1` / `viewer123` → role: **`viewer`**
+2. **Role-Based Access Control (RBAC — Least Privilege):**
+   - Allowed roles: `ALLOWED_ROLES = frozenset({"administrator", "manager", "viewer"})`.
+   - **`administrator`:** Can read messages, send broadcast & unicast `message`, and issue `kick` (`{"type": "kick", "target_id": "..."}`) to disconnect another active client.
+   - **`manager`:** Can read messages and send broadcast & unicast `message`. Attempting `kick` is rejected with `error(code="FORBIDDEN")` (connection stays open).
+   - **`viewer`:** **Read-only** — receives messages, `user_list`, and `system` notices, but **cannot send chat messages or `kick`**. Attempting either is rejected server-side with `error(code="FORBIDDEN")` (connection stays open).
+3. **Server-Assigned Connection ID & Unified `sender_name`:**
+   - Every authenticated TCP connection receives a unique monotonic server-assigned `client_id` (e.g., `"client-1"`, `"client-2"`).
+   - All protocol messages consistently use **`sender_name`** for the user's display/account name (never `"username"`).
+   - A client's `role` is always assigned by the server from `config.DEMO_ACCOUNTS` — clients can NEVER self-assert a role.
+4. **Registration & Handshake Order (Server Guarantee):**
+   - Before authenticating via `join`, any `message` or `kick` from that socket is rejected by `server/client_handler.py` with `error(code="NOT_REGISTERED")` before invoking `server/router.py`.
+   - On a valid first `join`, the server guarantees:
+     1. Send `welcome` (including server-assigned `client_id`, `sender_name`, and `role`) to the newly authenticated client first (no other thread may send chat messages to this client prior to `welcome`).
+     2. Send `user_list` (including the newly joined client itself, with `client_id`, `sender_name`, and `role`) to all active clients, plus `system(event="joined")`.
+   - **Duplicate `join` on an already authenticated connection:** Rejected with `error(code="INVALID_PAYLOAD", message="Client is already registered.")`; connection **remains open**.
+5. **Server & Router Authority Over Sender Identity & Permissions:**
+   - `server/router.py` MUST NOT trust client-supplied `sender_id` or `sender_name`.
+   - Using the server-verified `sender_id` and `active_clients` snapshot (`{client_id: {"sender_name": ..., "role": ...}}`), `server/router.py`:
+     - Rejects `role == "viewer"` with `error(code="FORBIDDEN", message="Viewer role is read-only and cannot send messages.")`.
+     - Overwrites `sender_id` and `sender_name` from the snapshot and populates `timestamp` via `utc_now_iso()` if missing.
+6. **Routing Rules (`server/router.py`):**
+   - **Broadcast (`recipient_id is None`):** Delivered once to every active client **except** the sender. If the sender is the only connected client, this is **not an error** (`deliveries=[]`, `error_for_sender=None`).
+   - **Unicast (`recipient_id` non-empty string):**
+     - `recipient_id == sender_id` (self-unicast), empty `""`/`"   "`, or offline/unknown target → `error(code="INVALID_RECIPIENT")`. **NEVER falls back to broadcast.**
      - Otherwise, delivered **only** to that exact active `client_id`.
-   - **No Server Echo to Sender:** The server does **not** echo broadcast or unicast messages back to the sender. The client GUI (`client/gui.py`) MUST render outgoing messages locally once validated and handed off to `client/network.py`.
-6. **Locking & Failure Isolation on Server Send (TC-06):**
-   - `server/server.py` acquires the global registry lock ONLY long enough to take a lightweight snapshot (`dict[str, str]`: `{client_id: sender_name}`) or look up connection handles, then releases the global lock **before** performing any socket I/O.
-   - Every outgoing frame sent to a given client socket MUST acquire that client's per-connection `send_lock`.
-   - If sending to one recipient fails during broadcast/delivery, the server triggers idempotent (single-execution) cleanup for that failed client and **continues delivering** to all remaining unaffected recipients.
+   - **No Server Echo to Sender:** Server does not echo sent messages back to the sender; GUI renders successfully sent outgoing messages locally.
+7. **Admin `kick` Flow (`server/client_handler.py` / `server/server.py`):**
+   - Only `role == "administrator"` may execute `kick`; any other role receives `error(code="FORBIDDEN")` (connection stays open).
+   - If `target_id == sender_id` or `target_id` is not connected → `error(code="INVALID_RECIPIENT")` (connection stays open).
+   - Otherwise, server sends `system(event="kicked", client_id=target_id, ...)` to the target, closes the target's socket, performs idempotent cleanup, and broadcasts `system(event="left", ...)` + updated `user_list` to remaining clients.
+8. **Locking & Failure Isolation on Server Send (TC-06):**
+   - Global registry lock is acquired ONLY to build the snapshot (`dict[str, dict[str, str]]`) or look up socket handles, then released **before** any socket I/O.
+   - Every write to a client socket MUST acquire that client's per-connection `send_lock`.
+   - Failed send to one recipient triggers idempotent (single-execution) cleanup for that client and **continues delivering** to remaining recipients.
 
 ---
 
 ## 3. Canonical Wire Message Schemas
 
-All wire messages are JSON objects containing a required string `"type"` field. Timestamps use ISO-8601 UTC strings (e.g., `"2026-12-09T18:00:00Z"`).
+All wire messages are JSON objects with a required `"type"` field. Timestamps use ISO-8601 UTC (`"2026-12-10T05:00:00Z"`).
 
 ### 3.1 `join` (Client → Server)
-Sent immediately after TCP connection is established to register a display name.
 ```json
 {
   "type": "join",
-  "sender_name": "Alice"
+  "sender_name": "admin",
+  "password": "admin123"
 }
 ```
 - `sender_name`: required non-empty trimmed string (`1..32` chars, no ASCII control characters).
+- `password`: required non-empty string (`1..64` chars, no ASCII control characters).
 
 ### 3.2 `welcome` (Server → Client)
-Sent by server first to confirm registration and assign the unique connection ID.
 ```json
 {
   "type": "welcome",
   "client_id": "client-1",
-  "sender_name": "Alice",
-  "timestamp": "2026-12-09T18:00:00Z"
+  "sender_name": "admin",
+  "role": "administrator",
+  "timestamp": "2026-12-10T05:00:00Z"
 }
 ```
 
 ### 3.3 `message` (Client → Server and Server → Client)
-Matches the Phase II Handbook canonical schema:
 ```json
 {
   "type": "message",
   "sender_id": "client-1",
-  "sender_name": "Alice",
+  "sender_name": "admin",
   "recipient_id": null,
   "message": "Hello",
-  "timestamp": "2026-12-09T18:00:00Z",
+  "timestamp": "2026-12-10T05:00:00Z",
   "message_id": "optional-client-or-test-id"
 }
 ```
-- `sender_id`: `null` or omitted when sent by client (overwritten by router from verified connection ID); non-empty string when forwarded by server.
-- `sender_name`: `null` or omitted when sent by client (overwritten by router from active snapshot); non-empty string when forwarded by server.
 - `recipient_id`: `null` for broadcast, or exact active `client_id` string for unicast.
-- `message`: required non-empty string after trimming (`1..2000` chars).
-- `timestamp`: optional ISO-8601 string (router fills via `utc_now_iso()` if omitted).
-- `message_id`: optional non-empty string (used by Members 7, 8, 9 for automated delivery verification and latency measurement).
+- `message`: required non-empty trimmed text (`1..2000` chars).
 
 ### 3.4 `user_list` (Server → Client)
-Sent immediately after `welcome` and whenever a client joins or disconnects. **Includes all currently active clients (including the receiving client itself).** The GUI filters out the client's own `client_id` from the unicast target selector.
+Sent immediately after `welcome` and on every join/leave/kick. **Includes the receiving client itself** and each client's server-verified `role`.
 ```json
 {
   "type": "user_list",
   "users": [
-    {"client_id": "client-1", "sender_name": "Alice"},
-    {"client_id": "client-2", "sender_name": "Bob"}
+    {"client_id": "client-1", "sender_name": "admin", "role": "administrator"},
+    {"client_id": "client-2", "sender_name": "manager1", "role": "manager"},
+    {"client_id": "client-3", "sender_name": "viewer1", "role": "viewer"}
   ],
-  "timestamp": "2026-12-09T18:00:01Z"
+  "timestamp": "2026-12-10T05:00:01Z"
 }
 ```
 
-### 3.5 `system` (Server → Client)
-Informational lifecycle notice (`"joined"`, `"left"`, `"server_shutdown"`).
+### 3.5 `kick` (Client → Server, `administrator` only)
+```json
+{
+  "type": "kick",
+  "target_id": "client-3",
+  "reason": "Removed by administrator",
+  "timestamp": "2026-12-10T05:00:02Z"
+}
+```
+- `target_id`: required non-empty active `client_id` string.
+- `reason`: optional string.
+
+### 3.6 `system` (Server → Client)
+Informational lifecycle notice (`"joined"`, `"left"`, `"kicked"`, `"server_shutdown"`).
 ```json
 {
   "type": "system",
   "event": "joined",
   "client_id": "client-2",
-  "sender_name": "Bob",
-  "message": "Bob (client-2) joined the chat.",
-  "timestamp": "2026-12-09T18:00:01Z"
+  "sender_name": "manager1",
+  "message": "manager1 (manager, client-2) joined the chat.",
+  "timestamp": "2026-12-10T05:00:01Z"
 }
 ```
 
-### 3.6 `disconnect` (Client → Server)
-Optional graceful disconnect notification before closing socket.
+### 3.7 `disconnect` (Client → Server)
 ```json
 {
   "type": "disconnect"
 }
 ```
 
-### 3.7 `error` (Server → Client)
-Returned on validation failure, unknown message type, or offline/invalid unicast recipient.
+### 3.8 `error` (Server → Client)
 ```json
 {
   "type": "error",
-  "code": "INVALID_RECIPIENT",
-  "message": "Target recipient 'client-9' is not connected.",
-  "timestamp": "2026-12-09T18:00:02Z"
+  "code": "FORBIDDEN",
+  "message": "Viewer role is read-only and cannot send messages.",
+  "timestamp": "2026-12-10T05:00:03Z"
 }
 ```
 
@@ -152,37 +179,35 @@ Returned on validation failure, unknown message type, or offline/invalid unicast
 
 ## 4. Standard Error Codes & Connection Action Matrix
 
-This table defines whether the server keeps the connection open (GUI shows a warning/notification) or closes the connection after sending the error (GUI returns to the connection view).
-
 | Code | Meaning | Server Connection Action | Expected GUI Behavior |
 |---|---|---|---|
-| `INVALID_USERNAME` | Invalid `sender_name` during initial `join` | Send `error` and **CLOSE** connection | Display error and return to connection screen |
-| `FRAME_TOO_LARGE` | Incoming line reached/exceeded `MAX_LINE_BYTES` (incl. `\n`) | Send `error` (best effort) and **CLOSE** connection | Display error and return to connection screen |
+| `AUTH_FAILED` | Wrong username or password during `join` | Send `error` and **CLOSE** connection | Show auth failure error; stay on / return to login screen |
+| `INVALID_USERNAME` | Malformed `sender_name` during initial `join` | Send `error` and **CLOSE** connection | Show error; return to login screen |
+| `FRAME_TOO_LARGE` | Incoming line reached/exceeded `MAX_LINE_BYTES` (incl. `\n`) | Send `error` (best effort) and **CLOSE** connection | Show error; return to login screen |
+| `FORBIDDEN` | Role lacks permission (`viewer` sending message, non-`administrator` sending `kick`) | Send `error`, **KEEP OPEN** | Show permission denied notice; stay connected |
 | `INVALID_ENCODING` | Completed line contained invalid UTF-8 bytes | Send `error`, **KEEP OPEN** (continue next frames) | Show warning/error notice; stay connected |
 | `MALFORMED_JSON` | Completed line was not valid JSON object | Send `error`, **KEEP OPEN** (continue next frames) | Show warning/error notice; stay connected |
 | `UNKNOWN_TYPE` | Missing or unsupported `"type"` | Send `error`, **KEEP OPEN** | Show warning/error notice; stay connected |
-| `INVALID_PAYLOAD` | Missing/invalid field type, or duplicate `join` on registered connection | Send `error`, **KEEP OPEN** | Show warning/error notice; stay connected |
+| `INVALID_PAYLOAD` | Missing/invalid field type, invalid password format, or duplicate `join` | Send `error`, **KEEP OPEN** | Show warning/error notice; stay connected |
 | `EMPTY_MESSAGE` | Empty/whitespace-only or oversized chat text | Send `error`, **KEEP OPEN** | Show warning/error notice; stay connected |
-| `INVALID_RECIPIENT` | Offline, unknown, empty (`""`), or self (`recipient_id == sender_id`) unicast target | Send `error`, **KEEP OPEN** (never broadcast) | Show delivery-failure error; stay connected |
-| `NOT_REGISTERED` | Chat `message` sent before completing `join` | Send `error`, **KEEP OPEN** (client may still `join`) | Show error notice |
-
-*(Unexpected socket errors or server shutdown close the connection and emit a client-local `status: disconnected` event to the GUI.)*
+| `INVALID_RECIPIENT` | Offline, unknown, empty (`""`), or self unicast/kick target | Send `error`, **KEEP OPEN** (never broadcast) | Show delivery/target error; stay connected |
+| `NOT_REGISTERED` | `message` or `kick` sent before completing `join` | Send `error`, **KEEP OPEN** | Show error notice |
 
 ---
 
 ## 5. `common/protocol.py` & `common/validation.py` Public API (Member 2)
 
-Members 3, 4, and 6 **MUST** use these functions instead of implementing separate JSON or newline framing logic.
+Members 3, 4, and 6 **MUST** import from `common.protocol` / `common.validation` instead of duplicating framing, JSON, or credential hash logic.
 
-### Exceptions & Constants
+### Constants & Exception
 ```python
 ALLOWED_MESSAGE_TYPES: frozenset[str] = frozenset(
-    {"join", "welcome", "message", "user_list", "system", "disconnect", "error"}
+    {"join", "welcome", "message", "user_list", "system", "disconnect", "error", "kick"}
 )
-
 ALLOWED_SYSTEM_EVENTS: frozenset[str] = frozenset(
-    {"joined", "left", "server_shutdown"}
+    {"joined", "left", "kicked", "server_shutdown"}
 )
+ALLOWED_ROLES: frozenset[str] = frozenset({"administrator", "manager", "viewer"})
 
 class ErrorCode:
     INVALID_ENCODING = "INVALID_ENCODING"
@@ -194,13 +219,15 @@ class ErrorCode:
     INVALID_USERNAME = "INVALID_USERNAME"
     INVALID_RECIPIENT = "INVALID_RECIPIENT"
     NOT_REGISTERED = "NOT_REGISTERED"
+    AUTH_FAILED = "AUTH_FAILED"
+    FORBIDDEN = "FORBIDDEN"
 
 class ProtocolError(ValueError):
     code: str
     message: str
 ```
 
-### Core Encoding, Decoding, and Framing (`common/protocol.py`)
+### Core Encoding, Framing, Builders, and Auth Helpers
 ```python
 def utc_now_iso() -> str: ...
 def encode_message(payload: dict) -> bytes: ...
@@ -212,14 +239,9 @@ class FrameBuffer:
     def feed(self, chunk: bytes | bytearray) -> list[dict]: ...
     def has_pending_data(self) -> bool: ...
     def clear(self) -> None: ...
-```
-- `MAX_LINE_BYTES` includes the trailing `\n` byte across `encode_message`, `decode_line`, and `FrameBuffer`.
-- `FrameBuffer.feed_raw(chunk)` extracts complete raw lines (without `\r\n` / `\n`) so `server/client_handler.py` can decode each frame independently with `try: msg = decode_line(raw) except ProtocolError as e: ...`.
 
-### Message Builder & Validation Helpers
-```python
-def build_join(sender_name: str) -> dict: ...
-def build_welcome(client_id: str, sender_name: str, timestamp: str | None = None) -> dict: ...
+def build_join(sender_name: str, password: str) -> dict: ...
+def build_welcome(client_id: str, sender_name: str, role: str, timestamp: str | None = None) -> dict: ...
 def build_chat_message(
     message: str,
     sender_id: str | None = None,
@@ -229,6 +251,7 @@ def build_chat_message(
     message_id: str | None = None,
 ) -> dict: ...
 def build_user_list(users: list[dict[str, str]], timestamp: str | None = None) -> dict: ...
+def build_kick(target_id: str, reason: str | None = None, timestamp: str | None = None) -> dict: ...
 def build_system_event(
     event: str,
     message: str,
@@ -240,9 +263,18 @@ def build_disconnect(timestamp: str | None = None) -> dict: ...
 def build_error(code: str, message: str, timestamp: str | None = None) -> dict: ...
 
 def validate_username(username: str) -> str: ...
+def validate_password(password: str) -> str: ...
+def validate_role(role: str) -> str: ...
 def validate_message_text(text: str) -> str: ...
 def validate_host_port(host: str, port: int | str) -> tuple[str, int]: ...
 def validate_message(payload: dict) -> dict: ...
+
+def hash_password(password: str, salt: str) -> str: ...
+def verify_credentials(
+    username: str,
+    password: str,
+    accounts: dict[str, dict[str, str]] | None = None,
+) -> str | None: ...  # returns verified role ("administrator" | "manager" | "viewer") or None
 ```
 
 ---
@@ -250,7 +282,7 @@ def validate_message(payload: dict) -> dict: ...
 ## 6. Cross-Module Interfaces (Server ↔ Router & Network ↔ GUI)
 
 ### 6.1 Server (`server/server.py`, `server/client_handler.py`) ↔ Router (`server/router.py`)
-`server/router.py` is **pure (no socket I/O, no registry locks)**.
+`server/router.py` remains **pure (no socket I/O, no registry locks)**.
 
 ```python
 from dataclasses import dataclass, field
@@ -258,7 +290,8 @@ from typing import Any
 
 # Lightweight snapshot created by Member 3 under global registry lock,
 # then passed to router after releasing the lock:
-ActiveClientsSnapshot = dict[str, str]  # {client_id: sender_name}
+ActiveClientsSnapshot = dict[str, dict[str, str]]
+# Example: {"client-1": {"sender_name": "admin", "role": "administrator"}}
 
 @dataclass(frozen=True)
 class RoutingResult:
@@ -271,68 +304,36 @@ def route_message(
     active_clients: ActiveClientsSnapshot,
 ) -> RoutingResult: ...
 ```
-- **Precondition:** `server/client_handler.py` checks registration (`NOT_REGISTERED`) before calling `route_message()`.
-- **Router behavior:**
-  - Looks up `sender_name = active_clients[sender_id]` (if `sender_id` is absent, returns `error_for_sender=build_error(ErrorCode.NOT_REGISTERED, ...)`).
-  - Builds normalized outgoing `message` dict with authoritative `sender_id`, `sender_name`, and `timestamp` (filling via `utc_now_iso()` if absent), preserving optional `message_id`.
-  - Broadcast (`recipient_id is None`): `deliveries = [(cid, outgoing) for cid in active_clients if cid != sender_id]`, `error_for_sender = None` (empty list if sender is the sole client).
-  - Unicast (`recipient_id` set): if `recipient_id == sender_id` or `recipient_id not in active_clients`, returns `RoutingResult(deliveries=[], error_for_sender=build_error(ErrorCode.INVALID_RECIPIENT, ...))`; otherwise `RoutingResult(deliveries=[(recipient_id, outgoing)], error_for_sender=None)`.
-- **Server delivery:** Iterates `result.deliveries` (or sends `result.error_for_sender` back to `sender_id`) using each target's per-connection `send_lock` with no global lock held; failed recipient sends trigger idempotent cleanup for that client while continuing delivery to remaining targets.
+- **RBAC check inside `route_message()`:**
+  - If `sender_id not in active_clients` → `error_for_sender = build_error(ErrorCode.NOT_REGISTERED, ...)`.
+  - If `active_clients[sender_id]["role"] == "viewer"` → `error_for_sender = build_error(ErrorCode.FORBIDDEN, "Viewer role is read-only and cannot send messages.")`.
+  - Otherwise overwrites `sender_id`, `sender_name`, fills missing `timestamp`, and routes broadcast/unicast identically to v1.1.
 
 ### 6.2 Client Networking (`client/network.py`) ↔ Tkinter GUI (`client/gui.py`)
-All events passed from the background network thread (`client/network.py`) to the Tkinter main thread (`client/gui.py`) travel exclusively through a thread-safe `queue.Queue`.
-
-1. **Server wire messages** (`welcome`, `message`, `user_list`, `system`, `error`): placed into the queue directly as decoded `dict` objects matching Section 3.
-2. **Client-local connection state events** *(internal queue only, never sent over TCP)*:
+All events passed through `queue.Queue`:
+1. Decoded server wire dicts (`welcome` [includes `role`], `message`, `user_list` [includes `role`], `system`, `error`).
+2. Client-local status events (never sent over TCP):
    ```json
    {"type": "status", "state": "connecting"}
    {"type": "status", "state": "connected"}
    {"type": "status", "state": "disconnected", "detail": "optional-reason"}
    ```
-3. **Client-local network/validation error events** *(internal queue only, never sent over TCP)*:
+3. Client-local errors (never sent over TCP):
    ```json
-   {"type": "local_error", "message": "Unable to connect to 127.0.0.1:5000 (Connection refused)."}
+   {"type": "local_error", "message": "..."}
    ```
-
-### 6.3 Module Responsibility Summary
-
-| Module | Owner | Consumes | Provides / Guarantees |
-|---|---|---|---|
-| `common/protocol.py`, `common/validation.py` | Member 2 | `config.py` | Pure encoding/decoding/validation functions + per-connection `FrameBuffer`. |
-| `server/server.py`, `server/client_handler.py` | Member 3 | `common.protocol`, `server.router` | Accept loop, thread-per-client, `NOT_REGISTERED` & duplicate-`join` checks, `welcome`→`user_list` ordering, per-connection `send_lock`, lock-free snapshot & I/O, idempotent disconnect cleanup, clean shutdown. |
-| `server/router.py` | Member 6 | `common.protocol` | Pure `route_message(sender_id, message, active_clients) -> RoutingResult` enforcing sender overwrite, broadcast exclusion, empty broadcast, and unicast target/self validation. |
-| `client/network.py` | Member 4 | `common.protocol`, `common.validation` | Background receive thread, connect/send/disconnect/reconnect lifecycle, pushes wire dicts + `status`/`local_error` events to `queue.Queue`. |
-| `client/gui.py` | Member 5 | `client.network`, `common.validation` | Main-thread Tkinter UI polling `queue.Queue` (`root.after`), local echo of sent messages, recipient dropdown filtering own `client_id`, error vs disconnect handling per Section 4. |
+- **GUI role UX (`client/gui.py`):**
+  - Login form includes `Username`, masked `Password` (`show="*"`), `Host`, and `Port`.
+  - After `welcome`, displays active `role` clearly (e.g., `Connected as viewer1 (viewer)`).
+  - If `role == "viewer"`, disables message entry/send controls (or warns clearly) while still displaying incoming messages and `user_list`.
+  - If `role == "administrator"`, shows a `Kick Selected` button sending `build_kick(selected_client_id)` (disabled for `manager` and `viewer`).
 
 ---
 
-## 7. Reference Test Examples (for Gate 2 Review & `tests/test_protocol.py`)
+## 7. Security Addendum Sign-Off (Issue #18)
 
-1. **Valid Broadcast Round-Trip:**
-   - Input: `build_chat_message("Hello", sender_id="client-1", sender_name="Alice", recipient_id=None)`
-   - Encoded wire ends with `b"\n"`, total length `<= MAX_LINE_BYTES`, contains no internal raw `\n`, decodes back with `recipient_id is None`.
-2. **Unified `user_list` Round-Trip:**
-   - `build_user_list([{"client_id": "client-1", "sender_name": "Alice"}])` encodes and decodes with `"sender_name"`.
-3. **Partial & Combined TCP Frames (TC-09):**
-   - `buf.feed_raw(b'{"type":"message","message":')` → `[]`
-   - `buf.feed_raw(b'"Hi","recipient_id":null}\n')` → `[b'{"type":"message","message":"Hi","recipient_id":null}']`
-   - `buf.feed_raw(line1 + line2)` → `[line1_stripped, line2_stripped]` in FIFO order.
-4. **Exact `MAX_LINE_BYTES` Boundary (including `\n`):**
-   - A wire frame of length `MAX_LINE_BYTES` (payload `MAX_LINE_BYTES - 1` + `b"\n"`) succeeds.
-   - A wire frame of length `MAX_LINE_BYTES + 1` (or `MAX_LINE_BYTES` bytes without `\n`) raises `ProtocolError(code="FRAME_TOO_LARGE")`.
-5. **Malformed JSON / Empty Message / Unknown Type / Empty Recipient (TC-11):**
-   - `decode_line(b"{bad json")` → `ProtocolError(code="MALFORMED_JSON")`
-   - `decode_line(b'{"type":"unknown"}')` → `ProtocolError(code="UNKNOWN_TYPE")`
-   - `decode_line(b'{"type":"message","message":"   ","recipient_id":null}')` → `ProtocolError(code="EMPTY_MESSAGE")`
-   - `decode_line(b'{"type":"message","message":"Hi","recipient_id":""}')` → `ProtocolError(code="INVALID_RECIPIENT")`
-   - `decode_line(b'{"type":"message","message":"Hi","recipient_id":123}')` → `ProtocolError(code="INVALID_PAYLOAD")`
-
----
-
-## 8. Gate 2 Approval Sign-Off (Issue #2)
-
-- [x] Member 2 (`@hayrunnisa-s`) — Protocol / Coordination (v1.1 revised)
-- [ ] Member 3 (`@omer-baydar`) — Server (final sign-off on v1.1)
-- [x] Member 4 (`@ysmnnstk-cpu`) — Client Networking (approved v1.0; confirm Section 6.2 queue events)
-- [ ] Member 5 (`@yigithanyildiz`) — Tkinter GUI (final sign-off on v1.1)
-- [ ] Member 6 (`@ebruisik474-tech`) — Routing / Integration Coord (final sign-off on v1.1)
+- [x] Member 2 (`@hayrunnisa-s`) — Contract v1.2, `config.py`, `common/protocol.py`, `common/validation.py`
+- [ ] Member 3 (`@omer-baydar`) — Server auth & `kick` enforcement
+- [ ] Member 4 (`@ysmnnstk-cpu`) — Client `join` password & `kick` send helper
+- [ ] Member 5 (`@yigithanyildiz`) — GUI password input, role badge, `viewer` read-only UX, `administrator` kick button
+- [ ] Member 6 (`@ebruisik474-tech`) — Router `viewer` `FORBIDDEN` enforcement & updated snapshot type
