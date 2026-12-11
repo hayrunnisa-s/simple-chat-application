@@ -1,0 +1,43 @@
+# Protocol, Framing & RBAC Security Unit Test Evidence (Member 2 - Issue #3 & #18, Contract v1.2)
+# Date: 2026-12-11
+# OS: Windows | Python: 3.13.5 (.venv)
+# Command: python -m unittest discover -s tests -v
+# Covers: Gate 1 smoke checks, TC-09 (partial/combined TCP frames & MAX_LINE_BYTES incl. \n), TC-11 (invalid/malformed/empty input & explicit recipient_id key), Chapter 8 Security (salted SHA-256 auth & RBAC roles)
+
+test_byte_by_byte_with_multibyte_utf8_characters (test_protocol.TestFrameBufferTC09.test_byte_by_byte_with_multibyte_utf8_characters) ... ok
+test_combined_complete_plus_partial_tail (test_protocol.TestFrameBufferTC09.test_combined_complete_plus_partial_tail) ... ok
+test_combined_multiple_frames_in_single_chunk (test_protocol.TestFrameBufferTC09.test_combined_multiple_frames_in_single_chunk) ... ok
+test_crlf_and_blank_lines_handled_cleanly (test_protocol.TestFrameBufferTC09.test_crlf_and_blank_lines_handled_cleanly) ... ok
+test_exact_max_line_bytes_boundary_includes_newline (test_protocol.TestFrameBufferTC09.test_exact_max_line_bytes_boundary_includes_newline) ... ok
+test_fault_tolerant_recovery_with_feed_raw (test_protocol.TestFrameBufferTC09.test_fault_tolerant_recovery_with_feed_raw) ... ok
+test_oversized_frame_rejected_and_buffer_reset (test_protocol.TestFrameBufferTC09.test_oversized_frame_rejected_and_buffer_reset) ... ok
+test_partial_frame_split_across_multiple_chunks (test_protocol.TestFrameBufferTC09.test_partial_frame_split_across_multiple_chunks) ... ok
+test_broadcast_message_round_trip (test_protocol.TestProtocolRoundTrip.test_broadcast_message_round_trip) ... ok
+test_client_originated_message_without_sender_fields (test_protocol.TestProtocolRoundTrip.test_client_originated_message_without_sender_fields) ... ok
+test_join_and_welcome_round_trip (test_protocol.TestProtocolRoundTrip.test_join_and_welcome_round_trip) ... ok
+test_kick_system_disconnect_and_error_round_trip (test_protocol.TestProtocolRoundTrip.test_kick_system_disconnect_and_error_round_trip) ... ok
+test_unicast_message_round_trip_with_utf8_and_embedded_newline (test_protocol.TestProtocolRoundTrip.test_unicast_message_round_trip_with_utf8_and_embedded_newline) ... ok
+test_user_list_round_trip (test_protocol.TestProtocolRoundTrip.test_user_list_round_trip) ... ok
+test_demo_accounts_authenticate_with_expected_roles (test_protocol.TestSecurityRBAC.test_demo_accounts_authenticate_with_expected_roles) ... ok
+test_invalid_credentials_rejected (test_protocol.TestSecurityRBAC.test_invalid_credentials_rejected) ... ok
+test_join_requires_valid_password (test_protocol.TestSecurityRBAC.test_join_requires_valid_password) ... ok
+test_kick_validation_and_security_error_codes (test_protocol.TestSecurityRBAC.test_kick_validation_and_security_error_codes) ... ok
+test_role_validation_for_welcome_and_user_list (test_protocol.TestSecurityRBAC.test_role_validation_for_welcome_and_user_list) ... ok
+test_salted_hash_differs_across_salts (test_protocol.TestSecurityRBAC.test_salted_hash_differs_across_salts) ... ok
+test_empty_and_oversized_chat_message_rejected (test_protocol.TestValidationTC11.test_empty_and_oversized_chat_message_rejected) ... ok
+test_invalid_recipient_id_rejected (test_protocol.TestValidationTC11.test_invalid_recipient_id_rejected) ... ok
+test_invalid_system_event_and_user_list_rejected (test_protocol.TestValidationTC11.test_invalid_system_event_and_user_list_rejected) ... ok
+test_invalid_username_rejected (test_protocol.TestValidationTC11.test_invalid_username_rejected) ... ok
+test_invalid_utf8_rejected (test_protocol.TestValidationTC11.test_invalid_utf8_rejected) ... ok
+test_malformed_json_rejected (test_protocol.TestValidationTC11.test_malformed_json_rejected) ... ok
+test_missing_recipient_id_key_rejected_as_invalid_payload (test_protocol.TestValidationTC11.test_missing_recipient_id_key_rejected_as_invalid_payload) ... ok
+test_unknown_or_missing_type_rejected (test_protocol.TestValidationTC11.test_unknown_or_missing_type_rejected) ... ok
+test_validate_host_port (test_protocol.TestValidationTC11.test_validate_host_port) ... ok
+test_project_packages_importable (test_smoke.TestGate1Environment.test_project_packages_importable) ... ok
+test_python_version_is_3_10_or_newer (test_smoke.TestGate1Environment.test_python_version_is_3_10_or_newer) ... ok
+test_standard_libraries_available (test_smoke.TestGate1Environment.test_standard_libraries_available) ... ok
+
+----------------------------------------------------------------------
+Ran 32 tests in 0.145s
+
+OK

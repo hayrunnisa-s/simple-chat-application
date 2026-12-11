@@ -116,7 +116,7 @@ All wire messages are JSON objects with a required `"type"` field. Timestamps us
   "message_id": "optional-client-or-test-id"
 }
 ```
-- `recipient_id`: `null` for broadcast, or exact active `client_id` string for unicast.
+- `recipient_id`: **required key** — must be explicitly `null` for broadcast, or an exact active `client_id` string for unicast. Omitting the `"recipient_id"` key is rejected with `INVALID_PAYLOAD` (never implicitly treated as broadcast).
 - `message`: required non-empty trimmed text (`1..2000` chars).
 
 ### 3.4 `user_list` (Server → Client)
@@ -304,10 +304,12 @@ def route_message(
     active_clients: ActiveClientsSnapshot,
 ) -> RoutingResult: ...
 ```
-- **RBAC check inside `route_message()`:**
-  - If `sender_id not in active_clients` → `error_for_sender = build_error(ErrorCode.NOT_REGISTERED, ...)`.
-  - If `active_clients[sender_id]["role"] == "viewer"` → `error_for_sender = build_error(ErrorCode.FORBIDDEN, "Viewer role is read-only and cannot send messages.")`.
-  - Otherwise overwrites `sender_id`, `sender_name`, fills missing `timestamp`, and routes broadcast/unicast identically to v1.1.
+- **RBAC check order & scope inside `route_message()`:**
+  1. If `sender_id not in active_clients` → `error_for_sender = build_error(ErrorCode.NOT_REGISTERED, ...)`.
+  2. If `active_clients[sender_id]["role"] == "viewer"` → returns `RoutingResult(deliveries=[], error_for_sender=build_error(ErrorCode.FORBIDDEN, "Viewer role is read-only and cannot send messages."))` **before** checking `recipient_id` (even if `recipient_id` is invalid).
+  3. If `"recipient_id"` key is missing from `message` → `INVALID_PAYLOAD`; only explicit `recipient_id is None` is broadcast.
+  4. Otherwise overwrites `sender_id`, `sender_name`, fills missing `timestamp`, and routes broadcast/unicast identically to v1.1.
+  5. Note: `kick` commands are **not** routed through `route_message()`; they are handled directly by `server/client_handler.py` / `server/server.py` per Section 2.7.
 
 ### 6.2 Client Networking (`client/network.py`) ↔ Tkinter GUI (`client/gui.py`)
 All events passed through `queue.Queue`:
