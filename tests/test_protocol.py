@@ -302,6 +302,17 @@ class TestValidationTC11(unittest.TestCase):
             decode_line(b'{"type":"message","message":"Hi","recipient_id":"   "}')
         self.assertEqual(ctx_empty.exception.code, ErrorCode.INVALID_RECIPIENT)
 
+    def test_missing_recipient_id_key_rejected_as_invalid_payload(self) -> None:
+        # Omitting recipient_id must NEVER implicitly fall back to broadcast
+        with self.assertRaises(ProtocolError) as ctx_missing:
+            decode_line(b'{"type":"message","message":"Hi"}')
+        self.assertEqual(ctx_missing.exception.code, ErrorCode.INVALID_PAYLOAD)
+
+        # Explicit null is required for broadcast
+        decoded = decode_line(b'{"type":"message","message":"Hi","recipient_id":null}')
+        self.assertIsNone(decoded["recipient_id"])
+        self.assertEqual(decoded["message"], "Hi")
+
     def test_invalid_username_rejected(self) -> None:
         bad_usernames = ["", "   ", "a" * (MAX_USERNAME_LENGTH + 1), "Ali\nVeli", 123, None]
         for uname in bad_usernames:

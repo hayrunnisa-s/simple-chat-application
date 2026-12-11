@@ -322,7 +322,12 @@ def validate_message(payload: Any) -> dict[str, Any]:
 
     if msg_type == "message":
         text = validate_message_text(payload.get("message"))
-        recipient_id = _validate_recipient_id(payload.get("recipient_id"))
+        if "recipient_id" not in payload:
+            raise ProtocolError(
+                ErrorCode.INVALID_PAYLOAD,
+                "Field 'recipient_id' is required (use null for broadcast or an active client_id for unicast).",
+            )
+        recipient_id = _validate_recipient_id(payload["recipient_id"])
         sender_id = _validate_optional_str(payload.get("sender_id"), "sender_id")
         sender_name = _validate_optional_str(payload.get("sender_name"), "sender_name")
         timestamp = _validate_optional_str(payload.get("timestamp"), "timestamp")
