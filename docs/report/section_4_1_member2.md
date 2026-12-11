@@ -43,7 +43,7 @@ Eight canonical message types were implemented with dedicated builder functions 
 |---|---|---|---|---|
 | `join` | Client → Server | `type`, `sender_name`, `password` | — | Authenticates client credentials against salted SHA-256 hashes |
 | `welcome` | Server → Client | `type`, `client_id`, `sender_name`, `role` | `timestamp` | Confirms login and assigns unique connection ID and RBAC role |
-| `message` | Bidirectional | `type`, `message` | `sender_id`, `sender_name`, `recipient_id`, `timestamp`, `message_id` | Carries broadcast (`recipient_id = null`) or unicast chat text |
+| `message` | Bidirectional | `type`, `message`, `recipient_id` (`null` or active ID) | `sender_id`, `sender_name`, `timestamp`, `message_id` | Carries broadcast (`recipient_id = null`) or unicast chat text (missing key rejected) |
 | `user_list` | Server → Client | `type`, `users` (`[{client_id, sender_name, role}]`) | `timestamp` | Updates active recipient list (including self and roles) in the GUI |
 | `kick` | Client → Server (`administrator`) | `type`, `target_id` | `reason`, `timestamp` | Requests disconnection of an active target client (admin only) |
 | `system` | Server → Client | `type`, `event`, `message` | `client_id`, `sender_name`, `timestamp` | Reports lifecycle events (`joined`, `left`, `kicked`, `server_shutdown`) |
@@ -52,7 +52,7 @@ Eight canonical message types were implemented with dedicated builder functions 
 
 Defensive input and schema validation was implemented in `common/validation.py` following established validation practices [14]. The functions `validate_message()`, `validate_username()`, `validate_password()`, `validate_role()`, `validate_message_text()`, and `validate_host_port()` verify top-level JSON object structure, allowed message types, field data types, non-empty trimmed values, maximum length limits, rejection of ASCII control characters, allowed RBAC roles, and valid TCP port bounds (`1–65535`). Every violation raises a `ProtocolError` carrying one of eleven standardized error codes (`INVALID_ENCODING`, `FRAME_TOO_LARGE`, `MALFORMED_JSON`, `UNKNOWN_TYPE`, `INVALID_PAYLOAD`, `EMPTY_MESSAGE`, `INVALID_USERNAME`, `INVALID_RECIPIENT`, `NOT_REGISTERED`, `AUTH_FAILED`, `FORBIDDEN`), preventing crashes or unintended broadcast fallback when invalid or unauthorized inputs are received.
 
-To verify protocol and security logic prior to integration, 28 dedicated unit tests were developed in `tests/test_protocol.py` using Python’s `unittest` framework [13], [20], alongside the 3 Gate 1 smoke tests in `tests/test_smoke.py`. The complete test suite was executed in the `.venv` environment (`Python 3.13.5`, Windows) via `python -m unittest discover -s tests -v`. All **31 unit tests passed in 0.042 s (`OK`)**, directly verifying partial and combined TCP framing plus exact `MAX_LINE_BYTES` (including `\n`) boundary handling (**TC-09**), controlled rejection of invalid, malformed, or empty inputs (**TC-11**), and salted SHA-256 authentication plus RBAC role/command validation. The raw execution log was archived at `docs/test-evidence/TC-09_TC-11_protocol_unit_tests.log` and is summarized in Table 4.3.
+To verify protocol and security logic prior to integration, 29 dedicated unit tests were developed in `tests/test_protocol.py` using Python’s `unittest` framework [13], [20], alongside the 3 Gate 1 smoke tests in `tests/test_smoke.py`. The complete test suite was executed in the `.venv` environment (`Python 3.13.5`, Windows) via `python -m unittest discover -s tests -v`. All **32 unit tests passed in 0.145 s (`OK`)**, directly verifying partial and combined TCP framing plus exact `MAX_LINE_BYTES` (including `\n`) boundary handling (**TC-09**), controlled rejection of invalid, malformed, or empty inputs including missing `recipient_id` keys (**TC-11**), and salted SHA-256 authentication plus RBAC role/command validation. The raw execution log was archived at `docs/test-evidence/TC-09_TC-11_protocol_unit_tests.log` and is summarized in Table 4.3.
 
 **Table 4.3.** Summary of executed unit tests verifying `common/protocol.py`, `common/validation.py`, RBAC authentication, and Gate 1 setup.
 
@@ -61,9 +61,9 @@ To verify protocol and security logic prior to integration, 28 dedicated unit te
 | `TestGate1Environment` (`test_smoke.py`) | Gate 1 | Python 3.10+ version check, required standard library imports, and project package imports | 3 | 3/3 Passed |
 | `TestProtocolRoundTrip` (`test_protocol.py`) | Core Protocol | Single-line UTF-8 JSON encode/decode round-trips for all 8 message types (incl. `kick` & `role`), Unicode/Turkish text, and JSON-escaped embedded newlines | 6 | 6/6 Passed |
 | `TestFrameBufferTC09` (`test_protocol.py`) | TC-09 | Partial multi-chunk frames, 1-byte delivery with split multi-byte UTF-8 characters, combined multi-line chunks, CRLF/blank lines, `feed_raw()` fault recovery, and exact `MAX_LINE_BYTES` (incl. `\n`) overflow reset | 8 | 8/8 Passed |
-| `TestValidationTC11` (`test_protocol.py`) | TC-11 | Rejection of malformed JSON, invalid UTF-8 bytes, unknown/missing types, empty/oversized messages, invalid `recipient_id`, invalid usernames, invalid system/user_list/error payloads, and invalid host/port values | 8 | 8/8 Passed |
+| `TestValidationTC11` (`test_protocol.py`) | TC-11 | Rejection of malformed JSON, invalid UTF-8 bytes, unknown/missing types, empty/oversized messages, missing or invalid `recipient_id`, invalid usernames, invalid system/user_list/error payloads, and invalid host/port values | 9 | 9/9 Passed |
 | `TestSecurityRBAC` (`test_protocol.py`) | Security / RBAC | Salted SHA-256 demo credential verification (`administrator`, `manager`, `viewer`), wrong-password/unknown-user rejection, salt uniqueness, `join` password & role validation, `kick` validation, and `AUTH_FAILED`/`FORBIDDEN` error frames | 6 | 6/6 Passed |
-| **Total** | **Gate 1, TC-09, TC-11, RBAC** | **Full protocol, framing, validation, RBAC auth, and bootstrap unit verification** | **31** | **31/31 Passed (`0.042 s`)** |
+| **Total** | **Gate 1, TC-09, TC-11, RBAC** | **Full protocol, framing, validation, RBAC auth, and bootstrap unit verification** | **32** | **32/32 Passed (`0.145 s`)** |
 
 ---
 
@@ -71,5 +71,5 @@ To verify protocol and security logic prior to integration, 28 dedicated unit te
 - [x] **r1:** Heading numbers (`4.1.1`, `4.1.2`) and Word Heading styles (`Heading 3`) match the master template.
 - [x] **r2:** All in-text citations (`[6]`, `[8]`–`[14]`, `[20]`, `[28]`) exist in the unified `REFERENCES` section of `COME413_Group6_Master_Report.docx`.
 - [x] **r3:** All tables (`Table 4.1`, `Table 4.2`, `Table 4.3`) have numbered captions (`Caption` style) and explicit in-text references.
-- [x] **r4:** All claims and test counts (`31/31 passed in 0.042 s`) match actual code and `docs/test-evidence/TC-09_TC-11_protocol_unit_tests.log`.
+- [x] **r4:** All claims and test counts (`32/32 passed in 0.145 s`) match actual code and `docs/test-evidence/TC-09_TC-11_protocol_unit_tests.log`.
 - [ ] **r5:** Pending peer review sign-off by **Member 8** (`SudeKelees`).
