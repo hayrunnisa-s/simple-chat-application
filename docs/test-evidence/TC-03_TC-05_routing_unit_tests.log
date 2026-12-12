@@ -1,0 +1,13 @@
+test_broadcast_single_client_returns_empty_deliveries (tests.test_routing.TestRouter.test_broadcast_single_client_returns_empty_deliveries) ... ok
+test_missing_recipient_id_key_returns_invalid_payload (tests.test_routing.TestRouter.test_missing_recipient_id_key_returns_invalid_payload) ... ok
+test_tc03_broadcast_delivers_once_to_all_others_and_overrides_sender (tests.test_routing.TestRouter.test_tc03_broadcast_delivers_once_to_all_others_and_overrides_sender) ... ok
+test_tc04_unicast_delivers_only_to_target_client (tests.test_routing.TestRouter.test_tc04_unicast_delivers_only_to_target_client) ... ok
+test_tc05_offline_or_empty_recipient_returns_invalid_recipient_not_broadcast (tests.test_routing.TestRouter.test_tc05_offline_or_empty_recipient_returns_invalid_recipient_not_broadcast) ... ok
+test_unicast_to_self_returns_invalid_recipient (tests.test_routing.TestRouter.test_unicast_to_self_returns_invalid_recipient) ... ok
+test_unregistered_sender_returns_not_registered (tests.test_routing.TestRouter.test_unregistered_sender_returns_not_registered) ... ok
+test_viewer_cannot_send_message_even_with_invalid_recipient (tests.test_routing.TestRouter.test_viewer_cannot_send_message_even_with_invalid_recipient) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.000s
+
+OK
