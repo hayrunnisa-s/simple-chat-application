@@ -1,0 +1,30 @@
+COME413 Group 6 | Issue #4 | Server and client connection lifecycle
+Base e8b237e | Linux CPython 3.12.16 | TCP loopback 127.0.0.1
+TC-06 send failure: controlled BrokenPipeError on one connected recipient.
+Other sockets use the OS TCP stack. No graphical client required.
+
+$ python -B -m unittest tests.test_server -v
+test_admin_kick_removes_only_target_once (tests.test_server.TestChatServer.test_admin_kick_removes_only_target_once) ... ok
+test_auth_failure_closes_without_registration (tests.test_server.TestChatServer.test_auth_failure_closes_without_registration) ... ok
+test_client_cannot_assign_its_own_role (tests.test_server.TestChatServer.test_client_cannot_assign_its_own_role) ... ok
+test_concurrent_joins_preserve_handshake_and_final_list (tests.test_server.TestChatServer.test_concurrent_joins_preserve_handshake_and_final_list) ... ok
+test_delivery_identity_and_recipient_isolation (tests.test_server.TestChatServer.test_delivery_identity_and_recipient_isolation) ... ok
+test_eof_reconnect_and_graceful_disconnect (tests.test_server.TestChatServer.test_eof_reconnect_and_graceful_disconnect) ... ok
+test_invalid_password_format_allows_retry_but_invalid_name_closes (tests.test_server.TestChatServer.test_invalid_password_format_allows_retry_but_invalid_name_closes) ... ok
+test_one_failed_send_does_not_interrupt_broadcast (tests.test_server.TestChatServer.test_one_failed_send_does_not_interrupt_broadcast) ... ok
+test_oversized_unterminated_frame_closes_connection (tests.test_server.TestChatServer.test_oversized_unterminated_frame_closes_connection) ... ok
+test_recoverable_errors_then_valid_join_in_same_write (tests.test_server.TestChatServer.test_recoverable_errors_then_valid_join_in_same_write) ... ok
+test_registration_and_duplicate_join (tests.test_server.TestChatServer.test_registration_and_duplicate_join) ... ok
+test_shutdown_closes_authenticated_and_pending_sockets (tests.test_server.TestChatServer.test_shutdown_closes_authenticated_and_pending_sockets) ... ok
+test_viewer_cannot_send_or_kick_but_can_still_receive (tests.test_server.TestChatServer.test_viewer_cannot_send_or_kick_but_can_still_receive) ... ok
+
+----------------------------------------------------------------------
+Ran 13 tests in 0.178s
+
+OK
+
+$ python -B -m unittest discover -s tests -q
+----------------------------------------------------------------------
+Ran 62 tests in 0.729s
+
+OK
