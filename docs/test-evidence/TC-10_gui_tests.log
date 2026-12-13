@@ -1,0 +1,37 @@
+Command: python3 -m unittest tests.test_gui -v
+OS: macOS 26.6.2 (arm64)
+Python: Python 3.14.2
+----------------------------------------
+test_admin_can_kick_selected_user (tests.test_gui.TestChatApp.test_admin_can_kick_selected_user) ... ok
+test_auth_failed_stays_on_login (tests.test_gui.TestChatApp.test_auth_failed_stays_on_login) ... ok
+test_closing_error_returns_to_connect_screen (tests.test_gui.TestChatApp.test_closing_error_returns_to_connect_screen) ... ok
+test_connect_refused_resets_login (tests.test_gui.TestChatApp.test_connect_refused_resets_login) ... ok
+test_connect_validates_input (tests.test_gui.TestChatApp.test_connect_validates_input) ... ok
+test_connection_lost (tests.test_gui.TestChatApp.test_connection_lost) ... ok
+test_conversation_per_user_without_self (tests.test_gui.TestChatApp.test_conversation_per_user_without_self) ... ok
+test_empty_message_not_sent (tests.test_gui.TestChatApp.test_empty_message_not_sent) ... ok
+test_enter_key_sends (tests.test_gui.TestChatApp.test_enter_key_sends) ... ok
+test_everyone_is_broadcast_private_is_unicast (tests.test_gui.TestChatApp.test_everyone_is_broadcast_private_is_unicast) ... ok
+test_histories_are_separate (tests.test_gui.TestChatApp.test_histories_are_separate) ... ok
+test_kicked_returns_to_login_with_reason (tests.test_gui.TestChatApp.test_kicked_returns_to_login_with_reason) ... ok
+test_manager_has_no_kick (tests.test_gui.TestChatApp.test_manager_has_no_kick) ... ok
+test_non_closing_error_is_warning (tests.test_gui.TestChatApp.test_non_closing_error_is_warning) ... ok
+test_password_is_masked_and_cleared (tests.test_gui.TestChatApp.test_password_is_masked_and_cleared) ... ok
+test_theme_toggle_keeps_messages (tests.test_gui.TestChatApp.test_theme_toggle_keeps_messages) ... ok
+test_unknown_event_ignored (tests.test_gui.TestChatApp.test_unknown_event_ignored) ... ok
+test_unread_and_preview (tests.test_gui.TestChatApp.test_unread_and_preview) ... ok
+test_user_leaves_keeps_history_offline (tests.test_gui.TestChatApp.test_user_leaves_keeps_history_offline) ... ok
+test_viewer_is_read_only (tests.test_gui.TestChatApp.test_viewer_is_read_only) ... ok
+test_broadcast_unicast_and_roles (tests.test_gui.TestEndToEnd.test_broadcast_unicast_and_roles) ... ok
+test_wrong_password (tests.test_gui.TestEndToEnd.test_wrong_password) ... ok
+test_connect_flow (tests.test_gui.TestFakeNetwork.test_connect_flow) ... ok
+test_conversation_key (tests.test_gui.TestHelpers.test_conversation_key) ... ok
+test_fallback_validators (tests.test_gui.TestHelpers.test_fallback_validators) ... ok
+test_format_time (tests.test_gui.TestHelpers.test_format_time) ... ok
+test_name_color_and_shapes (tests.test_gui.TestHelpers.test_name_color_and_shapes) ... ok
+test_user_label (tests.test_gui.TestHelpers.test_user_label) ... ok
+
+----------------------------------------------------------------------
+Ran 28 tests in 1.731s
+
+OK
