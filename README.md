@@ -114,6 +114,7 @@ Upload the **3 required files** (Full Word Report `.docx`, voiced PowerPoint `.p
 
 ## Reference Documents
 - [Protocol Contract (v1.2)](docs/PROTOCOL_CONTRACT.md)
+- [Canonical Test Matrix (TC-01 – TC-16)](docs/TEST_MATRIX_SPEC.md)
 - [Decision Log](docs/DECISION_LOG.md)
 - [GitHub & Kickoff Guide](docs/GITHUB_AND_KICKOFF_GUIDE.md)
 - [Report Submission Guide](docs/report/REPORT_SUBMISSION_GUIDE.md)
