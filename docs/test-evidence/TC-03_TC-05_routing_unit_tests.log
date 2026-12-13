@@ -1,3 +1,7 @@
+Command: python3 -m unittest tests.test_routing -v
+OS: macOS 27.2.1 (arm64)
+Python: Python 3.13.9
+----------------------------------------
 test_broadcast_single_client_returns_empty_deliveries (tests.test_routing.TestRouter.test_broadcast_single_client_returns_empty_deliveries) ... ok
 test_missing_recipient_id_key_returns_invalid_payload (tests.test_routing.TestRouter.test_missing_recipient_id_key_returns_invalid_payload) ... ok
 test_tc03_broadcast_delivers_once_to_all_others_and_overrides_sender (tests.test_routing.TestRouter.test_tc03_broadcast_delivers_once_to_all_others_and_overrides_sender) ... ok
