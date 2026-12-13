@@ -4,11 +4,12 @@
 
 This section presents the performance evaluation of the Simple Chat Application. The purpose of the benchmark was to measure the application's message delivery performance under a controlled local testing environment.
 
-The evaluation focused on three main performance metrics:
+The evaluation focused on four main performance aspects:
 
 - **Latency:** The elapsed time between sending a message and receiving it at the intended recipient.
 - **Throughput:** The number of successful recipient deliveries per second.
 - **Delivery Success Rate:** The percentage of expected recipient deliveries that were successfully received.
+- **GUI Responsiveness:** The ability of the client interface to remain usable while messages are being sent and received.
 
 A repeatable Python benchmark script was developed to automate the broadcast messaging scenario, collect measurements, and save the results in CSV format. Additional scripts were used to generate graphical representations of the collected performance data.
 
@@ -16,7 +17,7 @@ The benchmark was designed to evaluate the application's behavior under a small,
 
 ## 4.4.2 Performance Evaluation Metrics
 
-Three metrics were used to evaluate the performance of the application.
+Three quantitative metrics were used to evaluate the performance of the application. GUI responsiveness was evaluated separately through manual observation.
 
 ### A. Message Delivery Latency
 
@@ -26,7 +27,7 @@ The benchmark used Python's `time.monotonic_ns()` function to record timestamps.
 
 The formula is:
 
-Latency (ms) = (Receive Time - Send Time) / 1,000,000
+**Latency (ms) = (Receive Time - Send Time) / 1,000,000**
 
 The monotonic clock was selected because it measures elapsed time without being affected by changes to the system clock.
 
@@ -38,7 +39,7 @@ Throughput measures how many successful recipient deliveries the application can
 
 The formula is:
 
-Throughput = Successful Recipient Deliveries / Measurement Duration
+**Throughput = Successful Recipient Deliveries / Measurement Duration**
 
 The unit used in this evaluation is recipient deliveries per second.
 
@@ -50,7 +51,7 @@ Delivery success rate measures the proportion of expected recipient deliveries t
 
 The formula is:
 
-Delivery Success Rate (%) = (Successful Deliveries / Expected Deliveries) × 100
+**Delivery Success Rate (%) = (Successful Deliveries / Expected Deliveries) Ã— 100**
 
 A delivery was considered successful when the corresponding message was received by its intended recipient and matched using its message identifier.
 
@@ -73,7 +74,7 @@ The same scenario was repeated three times under the same general testing condit
 | Server Address | 127.0.0.1 |
 | Server Port | 5000 |
 | Testing Environment | Localhost |
-| Operating System | Windows |
+| Operating System | Windows 11 (Build 26300) |
 | Python Version | 3.13.15 |
 | Total Connected Clients | 3 |
 | Sender | Administrator |
@@ -108,11 +109,11 @@ Each broadcast message was expected to reach two recipients.
 
 Expected deliveries per run:
 
-100 messages × 2 recipients = 200 deliveries
+**100 messages Ã— 2 recipients = 200 deliveries**
 
 Total expected deliveries:
 
-200 deliveries × 3 runs = 600 deliveries
+**200 deliveries Ã— 3 runs = 600 deliveries**
 
 This calculation was used as the basis for evaluating the delivery success rate.
 
@@ -161,7 +162,7 @@ The overall average latency across all 600 recipient deliveries was approximatel
 
 **Figure 4.4. Average Message Delivery Latency**
 
-![Average Message Delivery Latency](benchmark_latency.png)
+![Average Message Delivery Latency](../test-evidence/benchmark_latency.png)
 
 The latency graph presents the average latency measured during each benchmark run. It allows comparison of the elapsed delivery times across the three repeated tests.
 
@@ -175,9 +176,9 @@ The average throughput across the three runs was approximately 29,340.25 recipie
 
 **Figure 4.5. Message Delivery Throughput**
 
-![Message Delivery Throughput](benchmark_throughput.png)
+![Message Delivery Throughput](../test-evidence/benchmark_throughput.png)
 
-The throughput graph compares the number of successful recipient deliveries per second across the three benchmark runs.
+The throughput graph compares the number of successful recipient deliveries per second across the three benchmark runs. Since broadcast messages were sent to two recipients, each successful recipient delivery was counted separately.
 
 ### C. Delivery Success Analysis
 
@@ -187,15 +188,21 @@ Each run contained 200 expected recipient deliveries, and all 200 deliveries wer
 
 **Figure 4.6. Delivery Success Rate**
 
-![Delivery Success Rate](benchmark_success_rate.png)
+![Delivery Success Rate](../test-evidence/benchmark_success_rate.png)
 
 The delivery success graph shows that the application achieved a 100% delivery success rate in each of the three test runs.
+
+### D. GUI Responsiveness
+
+During manual testing, the client application interfaces remained responsive while messages were being sent and received. No visible freezing or interruption was observed during the tested messaging scenario.
+
+This observation indicates that the GUI remained usable during basic communication operations. However, this evaluation was based on manual observation rather than automated response-time measurements. Therefore, no numerical GUI responsiveness result is reported.
 
 ### Overall Performance Interpretation
 
 The results demonstrate that the application successfully delivered all expected broadcast messages under the tested localhost configuration.
 
-The measured latency and throughput values provide an initial indication of the application's performance under a small workload involving three connected clients.
+The measured latency and throughput values provide an initial indication of the application's performance under a small workload involving three connected clients. Manual testing also indicated that the client interfaces remained usable during basic messaging operations.
 
 However, these measurements describe only the tested configuration. They should not be generalized to larger client groups, remote network environments, or substantially different message sizes.
 
@@ -233,6 +240,10 @@ Performance measurements may vary depending on the computer's hardware, operatin
 
 The results should therefore be considered specific to the environment in which the tests were executed.
 
+### F. GUI Responsiveness Evaluation
+
+GUI responsiveness was evaluated through manual observation rather than a dedicated automated measurement. Consequently, the evaluation does not provide numerical GUI response times or detailed measurements of interface responsiveness under heavier workloads.
+
 ### Future Improvements
 
 Future performance evaluations could include:
@@ -244,18 +255,21 @@ Future performance evaluations could include:
 - Increasing the number of benchmark repetitions.
 - Evaluating performance under heavier workloads.
 - Investigating performance changes as the number of connected clients increases.
+- Performing automated GUI responsiveness tests under different messaging workloads.
 
 These additional experiments would provide a more comprehensive understanding of the application's scalability and performance characteristics.
 
 ## 4.4.6 Summary
 
-The performance evaluation measured message delivery latency, throughput, and delivery success rate using a repeatable Python benchmark script.
+The performance evaluation measured message delivery latency, throughput, and delivery success rate using a repeatable Python benchmark script. GUI responsiveness was also examined through manual observation.
 
 Three benchmark runs were conducted with three connected clients. Each run sent 100 broadcast messages from the administrator client to two manager recipients.
 
 A total of 600 recipient deliveries were expected, and all 600 deliveries were successfully received. The overall delivery success rate was therefore 100%.
 
 The average latency across all recipient deliveries was approximately 0.5378 milliseconds, while the average throughput across the three runs was approximately 29,340.25 recipient deliveries per second.
+
+Manual testing indicated that the client interfaces remained responsive during the tested messaging scenario. However, GUI responsiveness was not measured using an automated timing method.
 
 The results indicate that the application performed successfully under the tested localhost conditions. Nevertheless, further testing with more clients, different communication scenarios, larger payloads, and remote network environments would be necessary to evaluate its scalability.
 
