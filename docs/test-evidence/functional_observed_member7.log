@@ -1,0 +1,22 @@
+Functional test observations (Member 7, Issue #9)
+Date: 2026-12-13T22:26:34
+Python: 3.13.5 | OS: Windows-11-10.0.26300-SP0
+Server: separate process, TCP 127.0.0.1
+
+test_func01_login_roles: admin -> welcome role=administrator client_id=client-2
+test_func01_login_roles: manager1 -> welcome role=manager client_id=client-3
+test_func01_login_roles: viewer1 -> welcome role=viewer client_id=client-4
+test_func02_auth_failed: admin: error AUTH_FAILED, connection closed by server
+test_func02_auth_failed: nobody: error AUTH_FAILED, connection closed by server
+test_func03_broadcast: admin and viewer1 received 'hello all' from manager1; sender received 0 copies
+test_func04_unicast_isolation: viewer1 got 'private' then 'marker'; admin got only 'marker'
+test_func05_invalid_recipient_no_broadcast: unknown and self recipients -> INVALID_RECIPIENT; admin received only 'marker'
+test_func06_viewer_read_only: viewer1 send -> FORBIDDEN; viewer1 still received admin broadcast
+test_func07_manager_cannot_kick: manager1 kick -> FORBIDDEN; viewer1 still connected
+test_func08_admin_kick: viewer1 kicked and disconnected; manager1 saw 'left' and stayed connected
+test_func09_client_drops_during_broadcast: viewer1 closed abruptly; admin/manager1 received 'left' and exchanged messages
+test_func10_server_killed: after server kill both clients reached EOF (connection lost)
+test_func11_repeated_connect_disconnect: after 10 cycles user_list = ['admin', 'viewer1']
+test_func12_concurrent_broadcasts: each of 3 clients received exactly the 10 messages sent by the other two
+test_func13_unicast_target_disconnects: unicast to disconnected viewer1 -> INVALID_RECIPIENT; admin received only 'marker'
+test_func14_malformed_and_oversized: malformed JSON -> MALFORMED_JSON then login OK; oversized frame -> FRAME_TOO_LARGE + closed
