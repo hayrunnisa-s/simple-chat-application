@@ -1,0 +1,4 @@
+﻿"Run","Expected_Deliveries","Successful_Deliveries","Success_Rate_Percent","Average_Latency_ms","Minimum_Latency_ms","Maximum_Latency_ms","Throughput_Deliveries_Per_Second","Duration_Seconds"
+"1","200","200","100","1,2532","0,3835","1,8575","25029,0963244772","0,0079907"
+"2","200","200","100","0,1771","0,0513","0,4658","32018,9552214911","0,0062463"
+"3","200","200","100","0,183","0,0489","0,587","30972,6975670946","0,0064573"
