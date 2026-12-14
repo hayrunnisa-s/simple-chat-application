@@ -1,0 +1,130 @@
+test_func01_login_roles (test_functional.TestFunctional.test_func01_login_roles)
+FUNC-01 valid login for administrator, manager, viewer ... ok
+test_func02_auth_failed (test_functional.TestFunctional.test_func02_auth_failed)
+FUNC-02 wrong password / unknown user -> AUTH_FAILED and close ... ok
+test_func03_broadcast (test_functional.TestFunctional.test_func03_broadcast)
+FUNC-03 broadcast reaches all others, not the sender ... ok
+test_func04_unicast_isolation (test_functional.TestFunctional.test_func04_unicast_isolation)
+FUNC-04 unicast reaches only the selected recipient ... ok
+test_func05_invalid_recipient_no_broadcast (test_functional.TestFunctional.test_func05_invalid_recipient_no_broadcast)
+FUNC-05 unknown / self unicast -> INVALID_RECIPIENT, no broadcast fallback ... ok
+test_func06_viewer_read_only (test_functional.TestFunctional.test_func06_viewer_read_only)
+FUNC-06 viewer cannot send (FORBIDDEN) but still receives ... ok
+test_func07_manager_cannot_kick (test_functional.TestFunctional.test_func07_manager_cannot_kick)
+FUNC-07 manager kick -> FORBIDDEN, target stays connected ... ok
+test_func08_admin_kick (test_functional.TestFunctional.test_func08_admin_kick)
+FUNC-08 admin kick removes only the target ... ok
+test_func09_client_drops_during_broadcast (test_functional.TestFunctional.test_func09_client_drops_during_broadcast)
+FUNC-09 abrupt client disconnect, others keep communicating ... ok
+test_func10_server_killed (test_functional.TestFunctional.test_func10_server_killed)
+FUNC-10 server process killed, clients detect connection loss ... ok
+test_func11_repeated_connect_disconnect (test_functional.TestFunctional.test_func11_repeated_connect_disconnect)
+FUNC-11 10 connect/disconnect cycles leave the registry clean ... ok
+test_func12_concurrent_broadcasts (test_functional.TestFunctional.test_func12_concurrent_broadcasts)
+FUNC-12 3 clients broadcast concurrently, no message lost ... ok
+test_func13_unicast_target_disconnects (test_functional.TestFunctional.test_func13_unicast_target_disconnects)
+FUNC-13 unicast to a disconnected target -> error, no broadcast ... ok
+test_func14_malformed_and_oversized (test_functional.TestFunctional.test_func14_malformed_and_oversized)
+FUNC-14 malformed JSON is recoverable, oversized frame closes the connection ... ok
+test_admin_can_kick_selected_user (test_gui.TestChatApp.test_admin_can_kick_selected_user) ... ok
+test_auth_failed_stays_on_login (test_gui.TestChatApp.test_auth_failed_stays_on_login) ... ok
+test_closing_error_returns_to_connect_screen (test_gui.TestChatApp.test_closing_error_returns_to_connect_screen) ... ok
+test_connect_refused_resets_login (test_gui.TestChatApp.test_connect_refused_resets_login) ... ok
+test_connect_validates_input (test_gui.TestChatApp.test_connect_validates_input) ... ok
+test_connection_lost (test_gui.TestChatApp.test_connection_lost) ... ok
+test_conversation_per_user_without_self (test_gui.TestChatApp.test_conversation_per_user_without_self) ... ok
+test_empty_message_not_sent (test_gui.TestChatApp.test_empty_message_not_sent) ... ok
+test_enter_key_sends (test_gui.TestChatApp.test_enter_key_sends) ... ok
+test_everyone_is_broadcast_private_is_unicast (test_gui.TestChatApp.test_everyone_is_broadcast_private_is_unicast) ... ok
+test_histories_are_separate (test_gui.TestChatApp.test_histories_are_separate) ... ok
+test_kicked_returns_to_login_with_reason (test_gui.TestChatApp.test_kicked_returns_to_login_with_reason) ... ok
+test_manager_has_no_kick (test_gui.TestChatApp.test_manager_has_no_kick) ... ok
+test_non_closing_error_is_warning (test_gui.TestChatApp.test_non_closing_error_is_warning) ... ok
+test_password_is_masked_and_cleared (test_gui.TestChatApp.test_password_is_masked_and_cleared) ... ok
+test_theme_toggle_keeps_messages (test_gui.TestChatApp.test_theme_toggle_keeps_messages) ... ok
+test_unknown_event_ignored (test_gui.TestChatApp.test_unknown_event_ignored) ... ok
+test_unread_and_preview (test_gui.TestChatApp.test_unread_and_preview) ... ok
+test_user_leaves_keeps_history_offline (test_gui.TestChatApp.test_user_leaves_keeps_history_offline) ... ok
+test_viewer_is_read_only (test_gui.TestChatApp.test_viewer_is_read_only) ... ok
+test_broadcast_unicast_and_roles (test_gui.TestEndToEnd.test_broadcast_unicast_and_roles) ... ok
+test_wrong_password (test_gui.TestEndToEnd.test_wrong_password) ... ok
+test_connect_flow (test_gui.TestFakeNetwork.test_connect_flow) ... ok
+test_conversation_key (test_gui.TestHelpers.test_conversation_key) ... ok
+test_fallback_validators (test_gui.TestHelpers.test_fallback_validators) ... ok
+test_format_time (test_gui.TestHelpers.test_format_time) ... ok
+test_name_color_and_shapes (test_gui.TestHelpers.test_name_color_and_shapes) ... ok
+test_user_label (test_gui.TestHelpers.test_user_label) ... ok
+test_connection_failure (test_network.TestClientNetwork.test_connection_failure) ... ok
+test_disconnect_clears_client_identity (test_network.TestClientNetwork.test_disconnect_clears_client_identity) ... ok
+test_disconnect_without_connection (test_network.TestClientNetwork.test_disconnect_without_connection) ... ok
+test_initialization (test_network.TestClientNetwork.test_initialization) ... ok
+test_invalid_join_does_not_open_socket (test_network.TestClientNetwork.test_invalid_join_does_not_open_socket) ... ok
+test_reconnect (test_network.TestClientNetwork.test_reconnect) ... ok
+test_send_chat_protocol_error_keeps_connection (test_network.TestClientNetwork.test_send_chat_protocol_error_keeps_connection) ... ok
+test_send_kick (test_network.TestClientNetwork.test_send_kick) ... ok
+test_real_tcp_connection_and_messages (test_network_integration.TestNetworkIntegration.test_real_tcp_connection_and_messages) ... ok
+test_byte_by_byte_with_multibyte_utf8_characters (test_protocol.TestFrameBufferTC09.test_byte_by_byte_with_multibyte_utf8_characters) ... ok
+test_combined_complete_plus_partial_tail (test_protocol.TestFrameBufferTC09.test_combined_complete_plus_partial_tail) ... ok
+test_combined_multiple_frames_in_single_chunk (test_protocol.TestFrameBufferTC09.test_combined_multiple_frames_in_single_chunk) ... ok
+test_crlf_and_blank_lines_handled_cleanly (test_protocol.TestFrameBufferTC09.test_crlf_and_blank_lines_handled_cleanly) ... ok
+test_exact_max_line_bytes_boundary_includes_newline (test_protocol.TestFrameBufferTC09.test_exact_max_line_bytes_boundary_includes_newline) ... ok
+test_fault_tolerant_recovery_with_feed_raw (test_protocol.TestFrameBufferTC09.test_fault_tolerant_recovery_with_feed_raw) ... ok
+test_oversized_frame_rejected_and_buffer_reset (test_protocol.TestFrameBufferTC09.test_oversized_frame_rejected_and_buffer_reset) ... ok
+test_partial_frame_split_across_multiple_chunks (test_protocol.TestFrameBufferTC09.test_partial_frame_split_across_multiple_chunks) ... ok
+test_broadcast_message_round_trip (test_protocol.TestProtocolRoundTrip.test_broadcast_message_round_trip) ... ok
+test_client_originated_message_without_sender_fields (test_protocol.TestProtocolRoundTrip.test_client_originated_message_without_sender_fields) ... ok
+test_join_and_welcome_round_trip (test_protocol.TestProtocolRoundTrip.test_join_and_welcome_round_trip) ... ok
+test_kick_system_disconnect_and_error_round_trip (test_protocol.TestProtocolRoundTrip.test_kick_system_disconnect_and_error_round_trip) ... ok
+test_unicast_message_round_trip_with_utf8_and_embedded_newline (test_protocol.TestProtocolRoundTrip.test_unicast_message_round_trip_with_utf8_and_embedded_newline) ... ok
+test_user_list_round_trip (test_protocol.TestProtocolRoundTrip.test_user_list_round_trip) ... ok
+test_demo_accounts_authenticate_with_expected_roles (test_protocol.TestSecurityRBAC.test_demo_accounts_authenticate_with_expected_roles) ... ok
+test_invalid_credentials_rejected (test_protocol.TestSecurityRBAC.test_invalid_credentials_rejected) ... ok
+test_join_requires_valid_password (test_protocol.TestSecurityRBAC.test_join_requires_valid_password) ... ok
+test_kick_validation_and_security_error_codes (test_protocol.TestSecurityRBAC.test_kick_validation_and_security_error_codes) ... ok
+test_role_validation_for_welcome_and_user_list (test_protocol.TestSecurityRBAC.test_role_validation_for_welcome_and_user_list) ... ok
+test_salted_hash_differs_across_salts (test_protocol.TestSecurityRBAC.test_salted_hash_differs_across_salts) ... ok
+test_empty_and_oversized_chat_message_rejected (test_protocol.TestValidationTC11.test_empty_and_oversized_chat_message_rejected) ... ok
+test_invalid_recipient_id_rejected (test_protocol.TestValidationTC11.test_invalid_recipient_id_rejected) ... ok
+test_invalid_system_event_and_user_list_rejected (test_protocol.TestValidationTC11.test_invalid_system_event_and_user_list_rejected) ... ok
+test_invalid_username_rejected (test_protocol.TestValidationTC11.test_invalid_username_rejected) ... ok
+test_invalid_utf8_rejected (test_protocol.TestValidationTC11.test_invalid_utf8_rejected) ... ok
+test_malformed_json_rejected (test_protocol.TestValidationTC11.test_malformed_json_rejected) ... ok
+test_missing_recipient_id_key_rejected_as_invalid_payload (test_protocol.TestValidationTC11.test_missing_recipient_id_key_rejected_as_invalid_payload) ... ok
+test_unknown_or_missing_type_rejected (test_protocol.TestValidationTC11.test_unknown_or_missing_type_rejected) ... ok
+test_validate_host_port (test_protocol.TestValidationTC11.test_validate_host_port) ... ok
+test_broadcast_single_client_returns_empty_deliveries (test_routing.TestRouter.test_broadcast_single_client_returns_empty_deliveries) ... ok
+test_missing_recipient_id_key_returns_invalid_payload (test_routing.TestRouter.test_missing_recipient_id_key_returns_invalid_payload) ... ok
+test_tc03_broadcast_delivers_once_to_all_others_and_overrides_sender (test_routing.TestRouter.test_tc03_broadcast_delivers_once_to_all_others_and_overrides_sender) ... ok
+test_tc04_unicast_delivers_only_to_target_client (test_routing.TestRouter.test_tc04_unicast_delivers_only_to_target_client) ... ok
+test_tc05_offline_or_empty_recipient_returns_invalid_recipient_not_broadcast (test_routing.TestRouter.test_tc05_offline_or_empty_recipient_returns_invalid_recipient_not_broadcast) ... ok
+test_unicast_to_self_returns_invalid_recipient (test_routing.TestRouter.test_unicast_to_self_returns_invalid_recipient) ... ok
+test_unregistered_sender_returns_not_registered (test_routing.TestRouter.test_unregistered_sender_returns_not_registered) ... ok
+test_viewer_cannot_send_message_even_with_invalid_recipient (test_routing.TestRouter.test_viewer_cannot_send_message_even_with_invalid_recipient) ... ok
+test_admin_kick_removes_only_target_once (test_server.TestChatServer.test_admin_kick_removes_only_target_once) ... ok
+test_auth_failure_closes_without_registration (test_server.TestChatServer.test_auth_failure_closes_without_registration) ... ok
+test_client_cannot_assign_its_own_role (test_server.TestChatServer.test_client_cannot_assign_its_own_role) ... ok
+test_concurrent_joins_preserve_handshake_and_final_list (test_server.TestChatServer.test_concurrent_joins_preserve_handshake_and_final_list) ... ok
+test_delivery_identity_and_recipient_isolation (test_server.TestChatServer.test_delivery_identity_and_recipient_isolation) ... ok
+test_eof_reconnect_and_graceful_disconnect (test_server.TestChatServer.test_eof_reconnect_and_graceful_disconnect) ... ok
+test_invalid_password_format_allows_retry_but_invalid_name_closes (test_server.TestChatServer.test_invalid_password_format_allows_retry_but_invalid_name_closes) ... ok
+test_one_failed_send_does_not_interrupt_broadcast (test_server.TestChatServer.test_one_failed_send_does_not_interrupt_broadcast) ... ok
+test_oversized_unterminated_frame_closes_connection (test_server.TestChatServer.test_oversized_unterminated_frame_closes_connection) ... ok
+test_recoverable_errors_then_valid_join_in_same_write (test_server.TestChatServer.test_recoverable_errors_then_valid_join_in_same_write) ... ok
+test_registration_and_duplicate_join (test_server.TestChatServer.test_registration_and_duplicate_join) ... ok
+test_shutdown_closes_authenticated_and_pending_sockets (test_server.TestChatServer.test_shutdown_closes_authenticated_and_pending_sockets) ... ok
+test_viewer_cannot_send_or_kick_but_can_still_receive (test_server.TestChatServer.test_viewer_cannot_send_or_kick_but_can_still_receive) ... ok
+test_project_packages_importable (test_smoke.TestGate1Environment.test_project_packages_importable) ... ok
+test_python_version_is_3_10_or_newer (test_smoke.TestGate1Environment.test_python_version_is_3_10_or_newer) ... ok
+test_standard_libraries_available (test_smoke.TestGate1Environment.test_standard_libraries_available) ... ok
+test_tc05_empty_recipient (test_tc05_member7.TestTC05EmptyRecipient.test_tc05_empty_recipient) ... ok
+test_ten_disconnects_release_workers_and_sockets (test_tc08_member7.TestTC08ResourceCleanup.test_ten_disconnects_release_workers_and_sockets) ... ok
+test_gui_remains_responsive_during_slow_connection (test_tc10_member7.TestTC10Responsiveness.test_gui_remains_responsive_during_slow_connection) ... ok
+test_tc12_mixed_broadcast_unicast_disconnect (test_tc12_member7.TestTC12MixedTraffic.test_tc12_mixed_broadcast_unicast_disconnect) ... ok
+test_forbidden_kick_keeps_connections_open (test_tc15_member7.TestTC15Connections.test_forbidden_kick_keeps_connections_open) ... ok
+
+----------------------------------------------------------------------
+Ran 109 tests in 29.573s
+
+OK
+TC-08: all 10 cycles released client workers and sockets
+TC-10: GUI responded while network was delayed

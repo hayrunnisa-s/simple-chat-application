@@ -1,0 +1,6 @@
+Member 7 - Canonical TC-12: PASS
+Date: 2026-12-13T22:26:47
+OS: Windows-11-10.0.26300-SP0
+Network: local TCP 127.0.0.1, real server subprocess, 4 clients
+Concurrent actions: admin broadcast, manager1->manager2 unicast, viewer1 disconnect
+Observed: manager2 received 1 broadcast and 1 private message; manager1 received broadcast; admin received no echo or private leak; viewer1 left event observed; manager2 follow-up broadcast reached others.

@@ -1,0 +1,36 @@
+﻿Date: 2026-12-13T20:24:34
+Python: Python 3.13.5
+OS: Microsoft Windows NT 10.0.26300.0
+test_func01_login_roles (tests.test_functional.TestFunctional.test_func01_login_roles)
+FUNC-01 valid login for administrator, manager, viewer ... ok
+test_func02_auth_failed (tests.test_functional.TestFunctional.test_func02_auth_failed)
+FUNC-02 wrong password / unknown user -> AUTH_FAILED and close ... ok
+test_func03_broadcast (tests.test_functional.TestFunctional.test_func03_broadcast)
+FUNC-03 broadcast reaches all others, not the sender ... ok
+test_func04_unicast_isolation (tests.test_functional.TestFunctional.test_func04_unicast_isolation)
+FUNC-04 unicast reaches only the selected recipient ... ok
+test_func05_invalid_recipient_no_broadcast (tests.test_functional.TestFunctional.test_func05_invalid_recipient_no_broadcast)
+FUNC-05 unknown / self unicast -> INVALID_RECIPIENT, no broadcast fallback ... ok
+test_func06_viewer_read_only (tests.test_functional.TestFunctional.test_func06_viewer_read_only)
+FUNC-06 viewer cannot send (FORBIDDEN) but still receives ... ok
+test_func07_manager_cannot_kick (tests.test_functional.TestFunctional.test_func07_manager_cannot_kick)
+FUNC-07 manager kick -> FORBIDDEN, target stays connected ... ok
+test_func08_admin_kick (tests.test_functional.TestFunctional.test_func08_admin_kick)
+FUNC-08 admin kick removes only the target ... ok
+test_func09_client_drops_during_broadcast (tests.test_functional.TestFunctional.test_func09_client_drops_during_broadcast)
+FUNC-09 abrupt client disconnect, others keep communicating ... ok
+test_func10_server_killed (tests.test_functional.TestFunctional.test_func10_server_killed)
+FUNC-10 server process killed, clients detect connection loss ... ok
+test_func11_repeated_connect_disconnect (tests.test_functional.TestFunctional.test_func11_repeated_connect_disconnect)
+FUNC-11 10 connect/disconnect cycles leave the registry clean ... ok
+test_func12_concurrent_broadcasts (tests.test_functional.TestFunctional.test_func12_concurrent_broadcasts)
+FUNC-12 3 clients broadcast concurrently, no message lost ... ok
+test_func13_unicast_target_disconnects (tests.test_functional.TestFunctional.test_func13_unicast_target_disconnects)
+FUNC-13 unicast to a disconnected target -> error, no broadcast ... ok
+test_func14_malformed_and_oversized (tests.test_functional.TestFunctional.test_func14_malformed_and_oversized)
+FUNC-14 malformed JSON is recoverable, oversized frame closes the connection ... ok
+
+----------------------------------------------------------------------
+Ran 14 tests in 16.778s
+
+OK
