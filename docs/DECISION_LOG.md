@@ -13,7 +13,7 @@ All team decisions, scope confirmations, role updates, and phase gate sign-offs 
 | D-07 | 2026-12-11 | **Instructor Scope Update (Prof. Aburas — Chapter 8 Network Security):** RBAC (`administrator`, `manager`, `viewer`) + salted SHA-256 auth (`Contract v1.2`) approved on PR #19 and implemented across all 5 modules (`main` passing `97/97` tests). | Member 2 & Members 3–6 | Issue #18 / Contract v1.2 | Approved |
 | D-08 | 2026-12-10 | **Instructor Submission Update (Prof. Aburas):** Replaced `group6.zip` with a shared **Google Drive folder (`Group6`)** containing the 3 final files (Word `.docx`, voiced `.pptx` `<=10` slides, voiced `.mp4` `1–3` min max); folder hyperlink sent to class representative before `2026-12-18 20:00` (Issue #14 updated). | Team Leader + Member 2 | Gate 7 | Approved |
 | D-09 | 2026-12-13 | Published canonical `docs/TEST_MATRIX_SPEC.md` (`TC-01`–`TC-16`) with exact Phase I Section 3.9 crosswalk (`PR #30`). | Member 2 | Gate 5 | Approved |
-| D-10 | 2026-12-14 | Master Word Report (`COME413_Group6_Master_Report.docx`) Pass 1 integrated (`4.1.1–4.1.6`, `4.3`, `4.4`, `Chapter 8`, Tables `4.1–4.10`, Figures `4.1–4.6`); awaiting only Member 7 (`4.2` PR #31), Member 6 (`#8` integration close), and Member 1 (`REFERENCES` + PPTX + MP4). | Member 2 | Gate 6 | In Progress |
+| D-10 | 2026-12-14 | Master Word Report (`COME413_Group6_Master_Report.docx`) Pass 2 integrated — **all** Chapter 4 (`4.1.1–4.1.6`, `4.2`, `4.3`, `4.4`) & `Chapter 8` sections, `Table 4.1–4.13`, and `Figure 4.1–4.6` merged into `main` (`116/116` automated tests passing). Only Member 1's `REFERENCES` update + PPTX/MP4 and final Word TOC refresh & review (Members 1 & 8) remain. | Member 2 | Gate 6 | Ready for Final Review |
 
 ## Phase Gate Sign-Off Tracker
 
@@ -22,7 +22,7 @@ All team decisions, scope confirmations, role updates, and phase gate sign-offs 
 | Gate 1 | Repo access + Python 3 `.venv` + `test_smoke.py` verified by all 9 members (Issue #1) | **Passed (9/9)** | 2026-12-09 |
 | Gate 2 | `docs/PROTOCOL_CONTRACT.md` v1.1 (PR #17) & v1.2 RBAC Security (PR #19) approved and merged | **Passed** | 2026-12-11 |
 | Gate 3 | All 5/5 core modules (`common`, `server`, `router`, `client/network`, `client/gui`) merged and passing tests (`#3`–`#7` closed) | **Passed (5/5)** | 2026-12-13 |
-| Gate 4 | End-to-end GUI + TCP integration verified (`97/97` tests passing; awaiting Member 6 formal Issue #8 close) | Verification Complete / Close #8 | - |
-| Gate 5 | Reliability (`#10`, Member 8) & Performance (`#11`, Member 9) closed; Functional (`#9`, Member 7 PR #31) finalizing 2 screenshots | Nearly Complete (2/3 closed) | - |
-| Gate 6 | Master DOCX Pass 1 integrated (`4.1.1–4.1.6`, `4.3`, `4.4`, `Ch. 8`); awaiting `4.2` + `REFERENCES` + final review (Members 1 & 8) | Pass 1 Ready | - |
+| Gate 4 | End-to-end GUI + TCP integration verified (`116/116` tests passing; Issue #8 closed) | **Passed** | 2026-12-14 |
+| Gate 5 | Functional (`#9`), Reliability (`#10`), and Performance (`#11`) suites all closed with real evidence (`116/116 OK`) | **Passed (3/3)** | 2026-12-14 |
+| Gate 6 | Master DOCX Pass 2 complete (`4.1–4.4`, `Ch. 8`, `Table 4.1–4.13`, `Figure 4.1–4.6`); awaiting Member 1 `REFERENCES` + final Word TOC refresh & review (Members 1 & 8) | Ready for Final Review | - |
 | Gate 7 | Google Drive folder `Group6` verified (Word + `<=10`-slide voiced PPTX + `1–3` min MP4) & link sent before 18.12.2026 20:00 | Pending | - |
